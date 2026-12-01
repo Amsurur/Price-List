@@ -36,7 +36,13 @@ if [ ! -f .env ]; then
   exit 3
 fi
 chmod 600 .env
-docker network inspect apps >/dev/null 2>&1 || docker network create apps
+# Сеть apps создаёт касса (infra/compose.yml кассы) — здесь её только ждём.
+# Создавать её отсюда нельзя: у сети не было бы ярлыков compose кассы, и её
+# следующая выкатка упала бы.
+if ! docker network inspect apps >/dev/null 2>&1; then
+  echo "Нет Docker-сети apps. Сначала выкатите кассу с правкой Caddy (она создаёт эту сеть)."
+  exit 4
+fi
 if docker compose ps --status running --services </dev/null 2>/dev/null | grep -qx db; then
   echo "== бэкап базы магазина перед обновлением"
   sh backup.sh

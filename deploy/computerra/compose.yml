@@ -96,6 +96,7 @@ networks:
   db:
     internal: true
   app: {}
+  # Создаётся проектом кассы (там же подключён Caddy). Здесь только используется.
   apps:
     external: true
     name: apps
