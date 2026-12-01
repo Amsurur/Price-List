@@ -29,6 +29,8 @@ services:
       PORT: 3001
       DATABASE_URL: ${DATABASE_URL}
       DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-false}
+      # Applies pending migrations on start (documents/09-migrations.md).
+      DB_MIGRATIONS_RUN: ${DB_MIGRATIONS_RUN:-false}
       DB_SSL: "false"
       WEB_ORIGIN: ${WEB_ORIGIN}
       JWT_SECRET: ${JWT_SECRET}
