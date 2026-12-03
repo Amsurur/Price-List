@@ -1,0 +1,105 @@
+# Магазин Computerra на сервере кассы. Лежит в ~/apps/computerra/compose.yml,
+# запускается из этой папки: docker compose up -d   (имя проекта — computerra).
+#
+# Наружу НЕТ ни одного порта. Снаружи к магазину ходит только Caddy кассы —
+# по общей Docker-сети `apps` на computerra-web:3000. API и база видны только
+# внутри проекта. Образы собираются на Mac (scripts/deploy-computerra.sh),
+# здесь они только запускаются.
+name: computerra
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: softclub
+      POSTGRES_DB: softclub_store
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?впишите DB_PASSWORD в .env}
+    # Мало памяти на сервере: маленький кэш и немного соединений.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30", "-c", "work_mem=4MB"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [db]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U softclub -d softclub_store"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: computerra-api:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      NODE_OPTIONS: --max-old-space-size=192
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: softclub
+      DB_NAME: softclub_store
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Схема базы только через миграции, никогда не «сама».
+      DB_SYNCHRONIZE: "false"
+      DB_MIGRATIONS_RUN: "true"
+      DB_SSL: "false"
+      WEB_ORIGIN: https://${SITE_ADDRESS:-computerra.tayori.tj}
+      JWT_SECRET: ${JWT_SECRET:?впишите JWT_SECRET в .env}
+      JWT_EXPIRES_IN_SECONDS: ${JWT_EXPIRES_IN_SECONDS:-604800}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?впишите ADMIN_EMAIL в .env}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?впишите ADMIN_PASSWORD_HASH в .env}
+      # Сайт открывается только по HTTPS (Caddy кассы), значит cookie Secure.
+      COOKIE_SECURE: "true"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    # db — к базе (внутренняя), app — к витрине и наружу (Telegram).
+    networks: [db, app]
+    mem_limit: 256m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    image: computerra-web:latest
+    restart: unless-stopped
+    environment:
+      NODE_OPTIONS: --max-old-space-size=256
+    networks:
+      app: {}
+      # Общая сеть с Caddy кассы. Имя computerra-web — то, что указано в Caddyfile кассы.
+      apps:
+        aliases: [computerra-web]
+    mem_limit: 320m
+    read_only: true
+    tmpfs: [/tmp, /app/apps/web/.next/cache]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+networks:
+  db:
+    internal: true
+  app: {}
+  # Создаётся проектом кассы (там же подключён Caddy). Здесь только используется.
+  apps:
+    external: true
+    name: apps
+
+volumes:
+  db-data:

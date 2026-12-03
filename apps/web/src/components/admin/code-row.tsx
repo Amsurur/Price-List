@@ -23,9 +23,6 @@ export function CodeRow({
   const [error, setError] = useState<string | null>(null);
 
   const [studentName, setStudentName] = useState(code.studentName ?? "");
-  const [extraDiscount, setExtraDiscount] = useState(
-    code.extraDiscount != null ? String(code.extraDiscount) : "",
-  );
   const [note, setNote] = useState(code.note ?? "");
 
   async function handleCopy() {
@@ -55,8 +52,6 @@ export function CodeRow({
     try {
       const updated = await updateStudentCode(code.id, {
         studentName: studentName.trim() || undefined,
-        extraDiscount:
-          extraDiscount.trim() === "" ? null : Number(extraDiscount),
         note: note.trim() || undefined,
       });
       onChanged(updated);
@@ -85,7 +80,7 @@ export function CodeRow({
             {error}
           </p>
         )}
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-medium text-muted">
               Имя студента
@@ -94,19 +89,6 @@ export function CodeRow({
               className={`mt-1 ${inputClass}`}
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-muted">
-              Дополнительная скидка, % (пусто = без бонуса)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={90}
-              className={`mt-1 tabular ${inputClass}`}
-              value={extraDiscount}
-              onChange={(e) => setExtraDiscount(e.target.value)}
             />
           </div>
           <div>
@@ -154,10 +136,7 @@ export function CodeRow({
           {code.studentName || "Без имени"}
         </div>
         <div className="text-xs text-muted">
-          {code.extraDiscount != null
-            ? `+${code.extraDiscount}% к скидке товара`
-            : "Без дополнительной скидки"}
-          {code.note ? ` · ${code.note}` : ""}
+          {code.note || "Скидка студента из Настроек"}
         </div>
       </div>
 
