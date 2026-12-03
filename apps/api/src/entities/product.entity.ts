@@ -29,7 +29,7 @@ export interface ProductSpec {
   value: string;
 }
 
-// Catalogue item. Money is a whole-unit integer; member_discount is a percent 0–90.
+// Catalogue item. Money is a whole-unit integer; sale_percent is a percent 0–90.
 // See documents/03-data-model.md.
 @Entity('products')
 export class Product {
@@ -57,18 +57,16 @@ export class Product {
   @Column('integer')
   price: number;
 
-  // A sale for everyone (the "Акция" badge), stacked with the member
-  // discount; 0 means no sale.
+  // The product's one discount: a sale for everyone, no code needed (the
+  // "Акция" badge); 0 means none. Students with a code get the shop-wide
+  // student discount instead when it is bigger (see common/pricing.ts).
+  // The old member_discount column is left in the database, unused.
   @Column('integer', { name: 'sale_percent', default: 0 })
   salePercent: number;
 
   // "Кому подойдёт": short audience labels, e.g. {Для учёбы, Для дизайна}.
   @Column('text', { array: true, default: () => "'{}'" })
   audience: string[];
-
-  // Standard Softclub discount % for this item.
-  @Column('integer', { name: 'member_discount', default: 15 })
-  memberDiscount: number;
 
   @Column('integer', { default: 0 })
   stock: number;

@@ -29,7 +29,7 @@ import { SaveButton } from "@/components/store/save-button";
 import { holdDaysText } from "@/components/store/store-footer";
 import { Reveal } from "@/components/ui/reveal";
 import { telegramLink, useShopSettings } from "@/lib/use-shop-settings";
-import { DiscountBreakdown, StockLabel } from "@/components/store/product-price";
+import { StockLabel, StudentDiscountHint } from "@/components/store/product-price";
 
 type State =
   | { kind: "loading" }
@@ -247,7 +247,11 @@ export default function ProductPage() {
                 )}
 
                 <PriceCard price={selection.price} hasCode={Boolean(appliedCode)} />
-                <DiscountBreakdown product={product} appliedCode={appliedCode} />
+                <StudentDiscountHint
+                  product={product}
+                  appliedCode={appliedCode}
+                  studentDiscount={shop?.studentDiscount}
+                />
 
                 <CodeUnlockStrip
                   variant="compact"

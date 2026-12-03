@@ -20,58 +20,57 @@ describe('pricing', () => {
   });
 
   describe('effectiveDiscount', () => {
-    const product = { price: 1000, memberDiscount: 15 };
+    const product = { price: 1000, salePercent: 5 };
 
-    it('uses the product discount when there is no code', () => {
-      expect(effectiveDiscount(product, null)).toBe(15);
+    it('uses the sale for everyone when there is no code', () => {
+      expect(effectiveDiscount(product, null)).toBe(5);
     });
 
-    it('uses the product discount when the code has no bonus', () => {
-      expect(effectiveDiscount(product, { extraDiscount: null })).toBe(15);
+    it('gives a student the student discount instead, not added', () => {
+      // sale 5% + student 10% → 10%, never 15%
+      expect(effectiveDiscount(product, { studentDiscount: 10 })).toBe(10);
     });
 
-    it('adds the code bonus on top of the product discount', () => {
-      // 10% own + 5% code = 15%
+    it('keeps the sale when it beats the student discount', () => {
       expect(
         effectiveDiscount(
-          { price: 1000, memberDiscount: 10 },
-          { extraDiscount: 5 },
+          { price: 1000, salePercent: 20 },
+          { studentDiscount: 10 },
         ),
-      ).toBe(15);
+      ).toBe(20);
     });
 
-    it('treats a bonus of 0 as no extra (not "unset")', () => {
-      expect(effectiveDiscount(product, { extraDiscount: 0 })).toBe(15);
+    it('is 0 without a sale or a code', () => {
+      expect(effectiveDiscount({ price: 1000 }, null)).toBe(0);
     });
 
-    it('clamps the combined discount at 90', () => {
-      expect(effectiveDiscount(product, { extraDiscount: 200 })).toBe(90);
+    it('clamps at 90', () => {
+      expect(effectiveDiscount(product, { studentDiscount: 200 })).toBe(90);
     });
   });
 
   describe('memberPrice', () => {
     it('rounds to a whole unit', () => {
       // 799 * 0.85 = 679.15 → 679
-      expect(memberPrice({ price: 799, memberDiscount: 15 }, null)).toBe(679);
+      expect(memberPrice({ price: 799, salePercent: 15 }, null)).toBe(679);
     });
 
     it('equals the regular price with a 0% discount', () => {
-      expect(memberPrice({ price: 500, memberDiscount: 0 }, null)).toBe(500);
+      expect(memberPrice({ price: 500, salePercent: 0 }, null)).toBe(500);
     });
 
     it('never goes below the 90% clamp', () => {
-      // max 90% off → at least 10% of price
-      expect(memberPrice({ price: 1000, memberDiscount: 99 }, null)).toBe(100);
+      expect(memberPrice({ price: 1000, salePercent: 99 }, null)).toBe(100);
     });
   });
 
   describe('saving', () => {
     it('is regular minus member price', () => {
-      expect(saving({ price: 799, memberDiscount: 15 }, null)).toBe(120);
+      expect(saving({ price: 799, salePercent: 15 }, null)).toBe(120);
     });
 
     it('is 0 when there is no discount', () => {
-      expect(saving({ price: 500, memberDiscount: 0 }, null)).toBe(0);
+      expect(saving({ price: 500, salePercent: 0 }, null)).toBe(0);
     });
   });
 
@@ -95,7 +94,7 @@ describe('pricing', () => {
   describe('options', () => {
     const product = {
       price: 1000,
-      memberDiscount: 10,
+      salePercent: 10,
       colors: [
         { name: 'Серый', extraPrice: 0 },
         { name: 'Серебристый', extraPrice: 100 },
@@ -113,7 +112,7 @@ describe('pricing', () => {
     });
 
     it('prices every combination with the discount on the total', () => {
-      const rows = variantPrices(product, { extraDiscount: 5 });
+      const rows = variantPrices(product, { studentDiscount: 15 });
       expect(rows).toHaveLength(4);
       const top = rows.find(
         (r) => r.color === 'Серебристый' && r.config === '24/1TB',

@@ -2,9 +2,8 @@ import { formatMoney } from "@/lib/format";
 import type { AppliedCode } from "@/lib/use-applied-code";
 import type { Product } from "@/lib/types";
 
-// A product's discount is always priced by the API (falls back to the
-// product's own memberDiscount even with no code applied), so it's always
-// shown here — a code just adds its own extraDiscount on top.
+// A product's discount is always priced by the API: its sale for everyone
+// without a code, the student discount instead with one (if bigger).
 export function hasDiscount(product: Product): boolean {
   return product.saving > 0;
 }
@@ -63,24 +62,22 @@ export function StockLabel({ product }: { product: Product }) {
   );
 }
 
-// Shows how the total discount is made up, when a code with its own bonus is
-// applied — e.g. "10% товара + 5% по коду = 15%". Own/code % are shown as
-// entered; the total is clamped the same way the API clamps pricing (0–90),
-// so the label never claims more than the price actually reflects.
-export function DiscountBreakdown({
+// Before a code is applied: tells shoppers what a student code would give,
+// but only when it beats the product's own discount (they never add up).
+export function StudentDiscountHint({
   product,
   appliedCode,
+  studentDiscount,
 }: {
   product: Product;
   appliedCode: AppliedCode | null;
+  studentDiscount: number | undefined;
 }) {
-  if (!appliedCode?.extraDiscount) return null;
-  const total = Math.min(90, product.memberDiscount + appliedCode.extraDiscount);
+  if (appliedCode || !studentDiscount || studentDiscount <= product.salePercent) return null;
   return (
     <p className="text-xs text-muted">
-      {product.memberDiscount}% товара + {appliedCode.extraDiscount}% по коду
-      {" = "}
-      <span className="font-medium text-ink">{total}%</span>
+      Студентам Softclub с кодом скидка{" "}
+      <span className="font-medium text-ink">{studentDiscount}%</span>
     </p>
   );
 }

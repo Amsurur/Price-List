@@ -31,7 +31,11 @@ describe('ReservationsService', () => {
     recordUse: jest.Mock;
     findCodeStrings: jest.Mock;
   };
-  let products: { findOne: jest.Mock; decrementStock: jest.Mock };
+  let products: {
+    findOne: jest.Mock;
+    decrementStock: jest.Mock;
+    studentPricing: jest.Mock;
+  };
   let telegram: { notify: jest.Mock<Promise<undefined>, [string]> };
 
   beforeEach(() => {
@@ -48,6 +52,7 @@ describe('ReservationsService', () => {
     products = {
       findOne: jest.fn(),
       decrementStock: jest.fn(() => Promise.resolve(undefined)),
+      studentPricing: jest.fn(() => Promise.resolve({ studentDiscount: 10 })),
     };
     telegram = {
       notify: jest.fn<Promise<undefined>, [string]>(() =>
@@ -88,7 +93,7 @@ describe('ReservationsService', () => {
         colors: [],
         configs: [],
         price: 799,
-        memberDiscount: 15,
+        salePercent: 5,
         stock: 0,
       });
 
@@ -113,7 +118,7 @@ describe('ReservationsService', () => {
         colors: [],
         configs: [],
         price: 800,
-        memberDiscount: 15,
+        salePercent: 5,
         stock: 3,
       });
 
@@ -125,7 +130,8 @@ describe('ReservationsService', () => {
       });
 
       expect(result.productName).toBe('Laptop');
-      expect(result.unitPrice).toBe(600); // 800 * (1 - (15 own + 10 code)/100)
+      // student 10% replaces the 5% sale, never both: 800 * 0.9
+      expect(result.unitPrice).toBe(720);
       expect(result.quantity).toBe(2);
       expect(result.status).toBe('new');
       expect(result.code).toBe('SOFT-ABCD');
@@ -134,14 +140,14 @@ describe('ReservationsService', () => {
       expect(telegram.notify.mock.calls[0][0]).toContain('Laptop');
     });
 
-    it("reserves at the product's own member price with no code, and never looks one up", async () => {
+    it('reserves at the sale price with no code, and never looks one up', async () => {
       products.findOne.mockResolvedValue({
         id: 'p1',
         name: 'Laptop',
         colors: [],
         configs: [],
         price: 800,
-        memberDiscount: 15,
+        salePercent: 5,
         stock: 3,
       });
 
@@ -151,7 +157,7 @@ describe('ReservationsService', () => {
         studentContact: '+998900000000',
       });
 
-      expect(result.unitPrice).toBe(680); // 800 * (1 - 15/100)
+      expect(result.unitPrice).toBe(760); // 800 * (1 - 5/100)
       expect(result.codeId).toBeNull();
       expect(result.code).toBe('Без кода');
       expect(studentCodes.findActiveByCode).not.toHaveBeenCalled();
@@ -170,7 +176,7 @@ describe('ReservationsService', () => {
         { label: '24/1TB', extraPrice: 300 },
       ],
       price: 800,
-      memberDiscount: 20,
+      salePercent: 20,
       stock: 3,
     };
 
@@ -226,15 +232,22 @@ describe('ReservationsService', () => {
       ).rejects.toThrow('Этот цвет закончился');
     });
 
-    it('applies the product sale on top of the member discount', async () => {
-      products.findOne.mockResolvedValue({ ...withOptions, salePercent: 10 });
+    it('keeps the sale for a student when it beats the student discount', async () => {
+      studentCodes.findActiveByCode.mockResolvedValue({
+        id: 'c1',
+        studentName: 'Ada',
+        extraDiscount: 5,
+      });
+      products.findOne.mockResolvedValue(withOptions);
 
       const result = await service.create({
+        code: 'SOFT-ABCD',
         productId: 'p1',
         studentContact: '@ada',
       });
 
-      expect(result.unitPrice).toBe(560); // 800 * (1 - (20 + 10)/100)
+      // sale 20% > student 10%; the code's old bonus no longer counts
+      expect(result.unitPrice).toBe(640);
     });
 
     it('rejects an option the product does not offer', async () => {

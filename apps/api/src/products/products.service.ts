@@ -17,6 +17,7 @@ import {
   VariantPrice,
   variantPrices,
 } from '../common/pricing';
+import { SettingsService } from '../settings/settings.service';
 import { StudentCodesService } from '../student-codes/student-codes.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -69,6 +70,7 @@ export class ProductsService {
     @InjectRepository(ProductImage)
     private readonly productImages: Repository<ProductImage>,
     private readonly studentCodes: StudentCodesService,
+    private readonly settings: SettingsService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -93,9 +95,9 @@ export class ProductsService {
       .filter((id): id is string => Boolean(id));
   }
 
-  // With no code, this reflects each product's own standard discount, which
-  // is always shown on the storefront. A code adds its own extraDiscount on
-  // top of that (see pricing.ts) — bigger for the student, never smaller.
+  // With no code, this reflects each product's sale for everyone. A valid
+  // code swaps in the shop-wide student discount when it is bigger (see
+  // pricing.ts) — never both added together.
   private toView(
     product: Product,
     code: PricingCode | null = null,
@@ -149,11 +151,16 @@ export class ProductsService {
     const code = query.code
       ? await this.studentCodes.findActiveByCode(query.code)
       : null;
-    const pricingCode: PricingCode | null = code
-      ? { extraDiscount: code.extraDiscount }
-      : null;
+    const pricingCode = code ? await this.studentPricing() : null;
     const popular = await this.popularity();
     return rows.map((p) => this.toView(p, pricingCode, popular.get(p.id) ?? 0));
+  }
+
+  // The pricing input for a verified student: the student discount from
+  // Настройки. Shared with reservations so both price a code the same way.
+  async studentPricing(): Promise<PricingCode> {
+    const { studentDiscount } = await this.settings.get();
+    return { studentDiscount };
   }
 
   async findOne(id: string): Promise<ProductView> {

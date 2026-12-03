@@ -1,5 +1,5 @@
 // Shared types matching the API's product response (apps/api ProductView).
-// Money is a whole-unit integer; memberDiscount is a percent 0–90.
+// Money is a whole-unit integer; salePercent is a percent 0–90.
 
 // A colour option: extraPrice adds to the base price; images are a subset of
 // the product's photos shown when this colour is picked.
@@ -46,11 +46,11 @@ export interface Product {
   brand: string | null;
   tags: string[];
   price: number;
-  // A sale for everyone ("Акция"), stacked with memberDiscount.
+  // The product's one discount, for everyone ("Акция"). A student with a code
+  // gets the shop-wide student discount instead when it is bigger.
   salePercent: number;
   // "Кому подойдёт" labels.
   audience: string[];
-  memberDiscount: number;
   stock: number;
   // Photo URLs in display order; the first is the cover shown on the card.
   images: string[];
@@ -83,7 +83,6 @@ export interface ProductInput {
   price: number;
   salePercent?: number;
   audience?: string[];
-  memberDiscount?: number;
   stock?: number;
   images?: string[];
   active?: boolean;
@@ -105,8 +104,8 @@ export interface StudentCode {
   id: string;
   code: string;
   studentName: string | null;
-  // Stacks on top of each product's own memberDiscount (e.g. product 10% +
-  // code 5% = 15%), clamped at 90. Null means no bonus — just the product's own.
+  // Legacy per-code bonus. No longer used in pricing: every code gets the
+  // shop-wide student discount from Настройки.
   extraDiscount: number | null;
   active: boolean;
   note: string | null;
@@ -188,6 +187,9 @@ export interface ShopSettings {
   telegram: string | null;
   hours: string | null;
   holdDays: number;
+  // Student discount %, the same for every product (instead of the sale when
+  // it is bigger, never added to it).
+  studentDiscount: number;
   mapUrl: string | null;
 }
 

@@ -96,18 +96,13 @@ export class CreateProductDto {
   price: number;
 
   // Standard Softclub discount %, clamped 0–90 (see documents/04-business-logic.md).
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(90)
-  memberDiscount?: number;
 
   @IsOptional()
   @IsInt()
   @Min(0)
   stock?: number;
 
-  // A sale for everyone, stacked with memberDiscount (total clamped to 90).
+  // The product's one discount, for everyone (0–90).
   @IsOptional()
   @IsInt()
   @Min(0)

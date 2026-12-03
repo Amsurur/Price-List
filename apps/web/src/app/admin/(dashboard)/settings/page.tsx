@@ -24,6 +24,7 @@ export default function SettingsPage() {
     telegram: "",
     hours: "",
     holdDays: "3",
+    studentDiscount: "10",
     mapUrl: "",
   });
   const [saving, setSaving] = useState(false);
@@ -37,6 +38,7 @@ export default function SettingsPage() {
       telegram: s.telegram ?? "",
       hours: s.hours ?? "",
       holdDays: String(s.holdDays),
+      studentDiscount: String(s.studentDiscount),
       mapUrl: s.mapUrl ?? "",
     });
   }
@@ -73,6 +75,7 @@ export default function SettingsPage() {
         telegram: form.telegram,
         hours: form.hours,
         holdDays: Number(form.holdDays) || 3,
+        studentDiscount: Math.min(90, Math.max(0, Math.round(Number(form.studentDiscount) || 0))),
         mapUrl: form.mapUrl,
       });
       fill(updated);
@@ -183,6 +186,21 @@ export default function SettingsPage() {
               />
             </label>
           </div>
+
+          <label className={labelClass}>
+            Скидка студентам по коду, %
+            <input
+              type="number"
+              min={0}
+              max={90}
+              className={`tabular ${inputClass} sm:max-w-[200px]`}
+              value={form.studentDiscount}
+              onChange={(e) => set("studentDiscount", e.target.value)}
+            />
+            <span className="text-xs font-normal text-muted">
+              Одна на все товары. Студент с кодом получает её вместо скидки товара, если она больше. Скидки не складываются.
+            </span>
+          </label>
 
           {error && (
             <p role="alert" className="rounded-[10px] bg-danger/10 px-3 py-2 text-sm text-danger">

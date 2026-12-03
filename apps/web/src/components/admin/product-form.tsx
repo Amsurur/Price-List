@@ -40,9 +40,6 @@ export function ProductForm({ product }: { product?: Product }) {
   const [specs, setSpecs] = useState<ProductSpec[]>(product?.specs ?? []);
   const [tags, setTags] = useState((product?.tags ?? []).join(", "));
   const [price, setPrice] = useState(String(product?.price ?? ""));
-  const [memberDiscount, setMemberDiscount] = useState(
-    String(product?.memberDiscount ?? 15),
-  );
   const [stock, setStock] = useState(String(product?.stock ?? 0));
   const [salePercent, setSalePercent] = useState(String(product?.salePercent ?? 0));
   const [audience, setAudience] = useState((product?.audience ?? []).join(", "));
@@ -92,8 +89,7 @@ export function ProductForm({ product }: { product?: Product }) {
   // prices the real thing.
   const basePrice = Number(price) || 0;
   const listPrice = basePrice + (colors[0]?.extraPrice ?? 0) + (configs[0]?.extraPrice ?? 0);
-  const previewDiscount = (Number(memberDiscount) || 0) + (Number(salePercent) || 0);
-  const previewMember = previewMemberPrice(listPrice, previewDiscount);
+  const previewMember = previewMemberPrice(listPrice, Number(salePercent) || 0);
   const stockCount = Number(stock) || 0;
   const previewProduct: Product = {
     id: product?.id ?? "preview",
@@ -105,7 +101,6 @@ export function ProductForm({ product }: { product?: Product }) {
     price: basePrice,
     salePercent: Number(salePercent) || 0,
     audience: [],
-    memberDiscount: Number(memberDiscount) || 0,
     stock: stockCount,
     images: colors[0]?.images.length ? colors[0].images : images,
     active,
@@ -141,7 +136,6 @@ export function ProductForm({ product }: { product?: Product }) {
         .map((t) => t.trim().toLowerCase())
         .filter(Boolean),
       price: Number(price),
-      memberDiscount: Number(memberDiscount),
       salePercent: Number(salePercent) || 0,
       audience: audience
         .split(",")
@@ -233,7 +227,7 @@ export function ProductForm({ product }: { product?: Product }) {
           </div>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <label htmlFor="price" className={labelClass}>
               Обычная цена
@@ -250,28 +244,8 @@ export function ProductForm({ product }: { product?: Product }) {
             />
           </div>
           <div>
-            <label htmlFor="discount" className={labelClass}>
-              Скидка для студентов, %
-            </label>
-            <input
-              id="discount"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={90}
-              className={`mt-1 tabular ${inputClass}`}
-              value={memberDiscount}
-              onChange={(e) => setMemberDiscount(e.target.value)}
-            />
-            <p className="mt-1 text-xs text-muted">
-              {Number(memberDiscount) + (Number(salePercent) || 0) > 0 && Number(price) > 0
-                ? `Студент увидит: ${formatMoney(previewMemberPrice(Number(price), Number(memberDiscount) + (Number(salePercent) || 0)))} вместо ${formatMoney(Number(price))}`
-                : "Скидка не установлена — цена будет обычной"}
-            </p>
-          </div>
-          <div>
             <label htmlFor="sale" className={labelClass}>
-              Акция для всех, %
+              Скидка для всех, %
             </label>
             <input
               id="sale"
@@ -284,7 +258,10 @@ export function ProductForm({ product }: { product?: Product }) {
               onChange={(e) => setSalePercent(e.target.value)}
             />
             <p className="mt-1 text-xs text-muted">
-              Складывается со скидкой для студентов. 0 — без акции.
+              {(Number(salePercent) || 0) > 0 && Number(price) > 0
+                ? `Все увидят: ${formatMoney(previewMemberPrice(Number(price), Number(salePercent)))} вместо ${formatMoney(Number(price))}.`
+                : "0 — без скидки, цена обычная."}{" "}
+              Студенты с кодом получат скидку из Настроек, если она больше.
             </p>
           </div>
           <div>

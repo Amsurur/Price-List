@@ -116,8 +116,8 @@ export class ReservationsService {
     return this.toViews(await qb.getMany());
   }
 
-  // The storefront's create step. A code is optional — when present, its
-  // extraDiscount stacks on top of the product's own memberDiscount (same
+  // The storefront's create step. A code is optional — when present, the
+  // student discount replaces the product's sale if it is bigger (same
   // maths as ProductsService.toView). Either way requires an in-stock
   // product; snapshots the product name + price so later edits never
   // rewrite this reservation's history.
@@ -168,10 +168,9 @@ export class ReservationsService {
       unitPrice: memberPrice(
         {
           price: optionsPrice(product, color, config),
-          memberDiscount: product.memberDiscount,
           salePercent: product.salePercent,
         },
-        code ? { extraDiscount: code.extraDiscount } : null,
+        code ? await this.products.studentPricing() : null,
       ),
       quantity: dto.quantity ?? 1,
       status: 'new',

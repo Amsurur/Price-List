@@ -30,8 +30,8 @@ function rowIssues(data: ProductInput): string[] {
     issues.push("Цена должна быть числом от 0");
   }
   if (
-    data.memberDiscount !== undefined &&
-    (data.memberDiscount < 0 || data.memberDiscount > 90)
+    data.salePercent !== undefined &&
+    (data.salePercent < 0 || data.salePercent > 90)
   ) {
     issues.push("Скидка — от 0 до 90%");
   }
@@ -427,20 +427,20 @@ function BulkRow({
               />
             </div>
             <div>
-              <label className={labelClass}>Скидка, %</label>
+              <label className={labelClass}>Скидка для всех, %</label>
               <input
                 type="number"
                 inputMode="numeric"
                 min={0}
                 max={90}
                 className={`mt-1 tabular ${inputClass}`}
-                value={data.memberDiscount ?? 15}
-                onChange={(e) => onChange({ memberDiscount: Number(e.target.value) })}
+                value={data.salePercent ?? 0}
+                onChange={(e) => onChange({ salePercent: Number(e.target.value) })}
               />
               {data.price > 0 && (
                 <p className="mt-1 text-xs text-muted">
-                  Студент увидит:{" "}
-                  {formatMoney(previewMemberPrice(data.price, data.memberDiscount ?? 15))}
+                  Все увидят:{" "}
+                  {formatMoney(previewMemberPrice(data.price, data.salePercent ?? 0))}
                 </p>
               )}
             </div>

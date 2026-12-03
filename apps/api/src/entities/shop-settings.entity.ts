@@ -26,6 +26,12 @@ export class ShopSettings {
   @Column('integer', { name: 'hold_days', default: 3 })
   holdDays: number;
 
+  // The student discount %, the same for every product. A student with a
+  // valid code gets this instead of the product's sale — the bigger of the
+  // two, never both (see common/pricing.ts).
+  @Column('integer', { name: 'student_discount', default: 10 })
+  studentDiscount: number;
+
   // Optional link to the shop on a map (2GIS, Google Maps…).
   @Column('text', { name: 'map_url', nullable: true })
   mapUrl: string | null;

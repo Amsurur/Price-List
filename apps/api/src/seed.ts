@@ -34,7 +34,6 @@ const products: Partial<Product>[] = [
     ],
     tags: ['laptop', 'design', 'i7'],
     price: 1200,
-    memberDiscount: 15,
     stock: 6,
   },
   {
@@ -50,7 +49,6 @@ const products: Partial<Product>[] = [
     ],
     tags: ['laptop', 'student', 'i5'],
     price: 750,
-    memberDiscount: 15,
     stock: 2,
   },
   {
@@ -59,7 +57,6 @@ const products: Partial<Product>[] = [
     category: 'Desktops',
     tags: ['desktop', 'pc', 'gpu'],
     price: 1500,
-    memberDiscount: 20,
     stock: 3,
   },
   {
@@ -69,7 +66,6 @@ const products: Partial<Product>[] = [
     brand: 'Dell',
     tags: ['monitor', '4k', 'display'],
     price: 420,
-    memberDiscount: 10,
     stock: 10,
   },
   {
@@ -79,7 +75,6 @@ const products: Partial<Product>[] = [
     brand: 'HP',
     tags: ['printer', 'laser', 'colour'],
     price: 320,
-    memberDiscount: 12,
     stock: 0,
   },
   {
@@ -89,7 +84,6 @@ const products: Partial<Product>[] = [
     brand: 'Logitech',
     tags: ['keyboard', 'accessory'],
     price: 90,
-    memberDiscount: 15,
     stock: 25,
   },
 ];
@@ -98,13 +92,12 @@ const codes: Partial<StudentCode>[] = [
   {
     code: 'SOFT-7K2Q',
     studentName: 'Standard student',
-    note: 'Uses each product’s standard discount.',
+    note: 'Gets the student discount from Настройки.',
   },
   {
     code: 'SOFT-VIP1',
     studentName: 'Ali (top student)',
-    extraDiscount: 10,
-    note: '+10% on top of each product’s own discount.',
+    note: 'Another active code.',
   },
   {
     code: 'SOFT-OFF0',

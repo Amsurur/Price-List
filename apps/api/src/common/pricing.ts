@@ -3,17 +3,17 @@
 // Keep this dependency-free (plain numbers in, plain numbers out) so it is
 // trivial to unit-test and reuse.
 
-// A product's discount inputs, and a student code's optional bonus.
+// A product's discount input: one sale percent that everyone gets.
 export interface PricingProduct {
   price: number;
-  memberDiscount: number;
-  // A sale for everyone; stacks with the member discount. Optional so older
-  // callers (and tests) that predate sales still type-check.
+  // Discount for everyone, no code needed (the "Акция" badge); 0 = none.
+  // Optional so callers that only care about the base price still type-check.
   salePercent?: number;
 }
 
+// A verified student: the shop-wide student discount (Настройки) applies.
 export interface PricingCode {
-  extraDiscount: number | null;
+  studentDiscount: number;
 }
 
 // Keep every discount within 0–90 so a price can never go negative or free.
@@ -22,18 +22,15 @@ export function clampDiscount(percent: number): number {
   return Math.min(90, Math.max(0, Math.round(percent)));
 }
 
-// The product's own member discount, plus its sale (if any), plus a code's
-// extraDiscount on top
-// (e.g. product 10% + code 5% = 15%), clamped so the sum can never exceed 90.
-// No code, or a code with no bonus → just the product's own discount.
+// Without a code: the product's sale for everyone.
+// With a code: the student discount instead — the bigger of the two, never
+// added together (sale 5% + student 10% → the student gets 10%).
 export function effectiveDiscount(
   product: PricingProduct,
   code: PricingCode | null,
 ): number {
-  const bonus = code?.extraDiscount ?? 0;
-  return clampDiscount(
-    product.memberDiscount + (product.salePercent ?? 0) + bonus,
-  );
+  const sale = product.salePercent ?? 0;
+  return clampDiscount(code ? Math.max(sale, code.studentDiscount) : sale);
 }
 
 // Member price, rounded to a whole unit so students never see 679.15.
@@ -98,7 +95,6 @@ export function variantPrices(
     for (const config of configs) {
       const priced = {
         price: optionsPrice(product, color, config),
-        memberDiscount: product.memberDiscount,
         salePercent: product.salePercent,
       };
       rows.push({

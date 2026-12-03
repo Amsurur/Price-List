@@ -49,6 +49,12 @@ export class UpdateSettingsDto {
   holdDays?: number;
 
   @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(90)
+  studentDiscount?: number;
+
+  @IsOptional()
   @Transform(emptyToNull)
   @IsString()
   @MaxLength(500)

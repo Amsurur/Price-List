@@ -4,18 +4,22 @@ The rules that must be **identical everywhere**. Put them in one shared module (
 
 ## 1. Discount & price
 
-Two prices exist for every product:
+Each product has **one** discount, and there is **one** student discount for the whole shop:
 
-- **Regular price** = `product.price`. Shown to everyone.
-- **Member price** = shown only after a valid code is applied.
+- **Regular price** = `product.price`.
+- **Discount for everyone** = `product.sale_percent` (the "Акция"). Applies with no code.
+- **Student discount** = `shop_settings.student_discount` (Настройки, default 10%). Applies to every product once a valid code is entered.
 
-The effective discount for a student on a given product:
+They **never add up**. A student with a code gets whichever is bigger (decided December 2026: sale 5% + student 10% → the student gets 10%, not 15%).
 
 ```
 effectiveDiscount(product, code):
-    bonus = code.extra_discount if code and code.extra_discount is not null else 0
-    return clamp(product.member_discount + bonus, 0, 90)  # code stacks on top of the product's own discount
+    sale = product.sale_percent
+    if code: return clamp(max(sale, shop.student_discount), 0, 90)
+    return clamp(sale, 0, 90)
 ```
+
+`products.member_discount` and `student_codes.extra_discount` are legacy columns, no longer read by pricing.
 
 Member price:
 

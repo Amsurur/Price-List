@@ -68,7 +68,6 @@ export function CodeUnlockStrip({
           </p>
           <p className="tabular text-xs text-save-strong/80">
             Код {applied.code}
-            {applied.extraDiscount ? ` · ещё −${applied.extraDiscount}% к каждому товару` : ""}
           </p>
         </div>
         <button
