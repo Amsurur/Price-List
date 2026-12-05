@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ValidateCodeResult } from "@/lib/types";
 import type { AppliedCode } from "@/lib/use-applied-code";
 import { CheckIcon, KeyIcon } from "@/components/ui/icons";
@@ -11,8 +11,13 @@ function errorText(reason: "empty" | "invalid" | "disabled"): string {
   return reason === "disabled" ? "Этот код отключён." : "Код не найден. Проверьте буквы и цифры.";
 }
 
+// Fired by the header's code button so the strip opens on a phone.
+export const OPEN_CODE_EVENT = "open-code-entry";
+
 // The student-code entry. `band` is the dark full-width strip on the home
-// page; `compact` sits inside the product page's price card.
+// page; `compact` sits inside the product page's price card. On a phone both
+// start folded into one line ("Есть код студента? Ввести") so the page isn't
+// a wall of inputs; tapping it — or the header's key button — unfolds it.
 export function CodeUnlockStrip({
   applied,
   onApply,
@@ -27,6 +32,20 @@ export function CodeUnlockStrip({
   const [input, setInput] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_CODE_EVENT, show);
+    // Arriving from another page via /#code: unfold once the page is up.
+    const frame = requestAnimationFrame(() => {
+      if (window.location.hash === "#code") show();
+    });
+    return () => {
+      window.removeEventListener(OPEN_CODE_EVENT, show);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -91,6 +110,7 @@ export function CodeUnlockStrip({
         }}
         placeholder="SOFT-7K2Q"
         aria-label="Личный код студента"
+        autoFocus={open}
         aria-invalid={error ? true : undefined}
         autoCapitalize="characters"
         className={`tabular h-12 min-w-0 flex-1 rounded-full px-5 text-[15px] font-semibold tracking-wider uppercase outline-none placeholder:font-normal placeholder:tracking-normal sm:w-56 sm:flex-none ${
@@ -109,9 +129,29 @@ export function CodeUnlockStrip({
     </form>
   );
 
+  // Phone only: one quiet line until the student wants to type a code.
+  const folded = (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left sm:hidden"
+    >
+      <span
+        aria-hidden="true"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-strong"
+      >
+        <KeyIcon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1 text-sm text-ink">Есть код студента?</span>
+      <span className="text-sm font-semibold text-brand-strong">Ввести</span>
+    </button>
+  );
+
   if (compact) {
     return (
-      <div className="flex flex-col gap-2 rounded-2xl bg-brand-tint p-4">
+      <>
+      {!open && folded}
+      <div className={`flex-col gap-2 rounded-2xl bg-brand-tint p-4 ${open ? "flex" : "hidden sm:flex"}`}>
         <p className="text-sm font-medium text-brand-strong">
           Есть код студента? Введите его и увидите цену со скидкой.
         </p>
@@ -122,14 +162,16 @@ export function CodeUnlockStrip({
           </p>
         )}
       </div>
+      </>
     );
   }
 
   return (
+    <div id="code" className="scroll-mt-24">
+    {!open && folded}
     <section
-      id="code"
       aria-label="Личный код студента"
-      className="scroll-mt-32 rounded-3xl bg-night px-5 py-5 text-white sm:px-8"
+      className={`rounded-3xl bg-night px-5 py-5 text-white sm:block sm:px-8 ${open ? "block" : "hidden"}`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
@@ -152,5 +194,6 @@ export function CodeUnlockStrip({
         </p>
       )}
     </section>
+    </div>
   );
 }

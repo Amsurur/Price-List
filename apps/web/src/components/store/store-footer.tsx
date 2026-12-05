@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Seal } from "@/components/seal";
 import { ClockIcon, MapPinIcon, PhoneIcon, TelegramIcon } from "@/components/ui/icons";
 import { telegramLink, useShopSettings } from "@/lib/use-shop-settings";
+import { ThemeToggle } from "./theme-toggle";
 
 // Dark footer shared by every storefront page. Contact details come from the
 // admin's Настройки page; anything not filled in is simply left out.
@@ -24,6 +25,11 @@ export function StoreFooter() {
           <p className="max-w-xs text-sm text-white/60">
             Компьютерная техника для учёбы и работы. Бронь на сайте, оплата в магазине.
           </p>
+          {/* On a phone the header has no room for the theme switch. */}
+          <div className="flex items-center gap-3 text-sm text-white/60 sm:hidden">
+            <ThemeToggle />
+            Светлая / тёмная тема
+          </div>
         </div>
         <div className="flex flex-col gap-2 text-sm">
           <span className="font-semibold">Покупателям</span>

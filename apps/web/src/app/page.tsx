@@ -10,7 +10,7 @@ import { brandsOf, catalogHref, categoriesOf, plural } from "@/lib/categories";
 import { useAppliedCode } from "@/lib/use-applied-code";
 import type { Product } from "@/lib/types";
 import { FilterIcon, SearchIcon } from "@/components/ui/icons";
-import { StoreHeader } from "@/components/store/store-header";
+import { PhoneCategoryNav, StoreHeader } from "@/components/store/store-header";
 import { StoreFooter } from "@/components/store/store-footer";
 import { CodeUnlockStrip } from "@/components/store/code-unlock-strip";
 import { CategoryIcon } from "@/components/store/category-icon";
@@ -159,6 +159,8 @@ function HomeContent() {
   }, [inCategory, search, activeTag, activeBrand, filters, sort]);
 
   const filterCount = activeFilterCount(filters);
+  // What the phone's Фильтры sheet holds: brand and tag live there too.
+  const sheetCount = filterCount + (activeBrand ? 1 : 0) + (activeTag ? 1 : 0);
   const filtering = Boolean(
     activeCategory || search.trim() || activeTag || activeBrand || filterCount,
   );
@@ -198,6 +200,7 @@ function HomeContent() {
         activeCategory={activeCategory}
         appliedCode={appliedCode}
       />
+      <PhoneCategoryNav categories={categories.map((c) => c.name)} activeCategory={activeCategory} />
 
       <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-5 px-3 pt-4 sm:gap-8 sm:px-6 sm:pt-6">
         {/* Hero: search first, plus what students reserve most. */}
@@ -231,8 +234,9 @@ function HomeContent() {
                 Найти
               </button>
             </form>
+            {/* On a phone the category row under the header does this job. */}
             {categories.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="hidden flex-wrap gap-2 sm:flex">
                 {categories.slice(0, 5).map((c) => (
                   <Link
                     key={c.name}
@@ -247,14 +251,17 @@ function HomeContent() {
             )}
           </div>
 
-          <TopPicks products={popular.length ? popular : newest} title={popular.length ? "Чаще всего бронируют" : "Новое в каталоге"} />
+          <div className="hidden sm:block">
+            <TopPicks products={popular.length ? popular : newest} title={popular.length ? "Чаще всего бронируют" : "Новое в каталоге"} />
+          </div>
         </section>
 
         <CodeUnlockStrip applied={appliedCode} onApply={apply} onRemove={remove} />
 
         {/* Categories */}
+        {/* Category tiles repeat the category row, so phones skip them. */}
         {categories.length > 1 && (
-          <Reveal as="section" className="flex flex-col gap-4">
+          <Reveal as="section" className="hidden flex-col gap-4 sm:flex">
             <h2 id="cats-title" className="font-display text-2xl font-bold tracking-tight text-ink">
               Категории
             </h2>
@@ -283,15 +290,17 @@ function HomeContent() {
           </Reveal>
         )}
 
+        {/* With a small catalogue these rows only repeat the grid below, which
+            on a phone means scrolling past the same cards three times. */}
         {state.kind === "ready" && !filtering && (
-          <>
+          <div className={`flex-col gap-5 sm:flex sm:gap-8 ${products.length > 6 ? "flex" : "hidden"}`}>
             <Reveal>
               <ProductRow title="Хиты продаж" products={popular} />
             </Reveal>
             <Reveal>
               <ProductRow title="Новинки" products={newest} />
             </Reveal>
-          </>
+          </div>
         )}
 
         {/* Catalogue */}
@@ -316,9 +325,9 @@ function HomeContent() {
               >
                 <FilterIcon className="h-4 w-4" />
                 Фильтры
-                {filterCount > 0 && (
+                {sheetCount > 0 && (
                   <span className="tabular flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] text-white">
-                    {filterCount}
+                    {sheetCount}
                   </span>
                 )}
               </button>
@@ -336,7 +345,7 @@ function HomeContent() {
           </div>
 
           {brands.length > 1 && (
-            <ul aria-label="Бренды" className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0 lg:grid-cols-8">
+            <ul aria-label="Бренды" className="hidden gap-2 sm:grid sm:grid-cols-4 lg:grid-cols-8">
               {brands.map((b) => {
                 const on = activeBrand === b.name;
                 return (
@@ -359,7 +368,9 @@ function HomeContent() {
           )}
 
           {allTags.length > 0 && (
-            <TagFilterChips tags={allTags} activeTag={activeTag} onSelect={setActiveTag} />
+            <div className="hidden sm:block">
+              <TagFilterChips tags={allTags} activeTag={activeTag} onSelect={setActiveTag} />
+            </div>
           )}
 
           <div className="lg:grid lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -421,6 +432,52 @@ function HomeContent() {
                   Фильтры
                 </h2>
               </div>
+              {brands.length > 1 && (
+                <fieldset className="flex flex-col gap-2 sm:hidden">
+                  <legend className="mb-2 text-sm font-semibold text-ink">Бренд</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {brands.map((b) => {
+                      const on = activeBrand === b.name;
+                      return (
+                        <button
+                          key={b.name}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setActiveBrand(on ? null : b.name)}
+                          className={`h-10 rounded-full border px-4 text-sm font-medium ${
+                            on ? "border-brand bg-brand-tint text-brand-strong" : "border-line text-ink-soft"
+                          }`}
+                        >
+                          {b.name} <span className="tabular text-xs text-muted">{b.count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+              {allTags.length > 0 && (
+                <fieldset className="flex flex-col gap-2 sm:hidden">
+                  <legend className="mb-2 text-sm font-semibold text-ink">Теги</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {allTags.map((tag) => {
+                      const on = activeTag === tag;
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setActiveTag(on ? null : tag)}
+                          className={`h-10 rounded-full border px-4 text-sm font-medium ${
+                            on ? "border-brand bg-brand-tint text-brand-strong" : "border-line text-ink-soft"
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
               <CatalogFilters products={inCategory} value={filters} onChange={setFilters} />
               <button
                 type="button"

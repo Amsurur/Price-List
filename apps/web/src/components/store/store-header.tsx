@@ -9,17 +9,24 @@ import { useSaved } from "@/lib/use-saved";
 import { catalogHref } from "@/lib/categories";
 import type { AppliedCode } from "@/lib/use-applied-code";
 import { ThemeToggle } from "./theme-toggle";
+import { OPEN_CODE_EVENT } from "./code-unlock-strip";
 
-// Sticky storefront header: logo, category chips, search, theme switch and
-// the student's code pill (green once a code is applied).
+// Storefront header: logo, category chips, search, theme switch and the
+// student's code pill (green once a code is applied). On a phone only the
+// slim top bar sticks — logo, saved, code — and the category row scrolls
+// away with the page; the theme switch lives in the footer there.
 export function StoreHeader({
   categories,
   activeCategory = null,
   appliedCode,
+  stickyOnPhone = true,
 }: {
   categories: string[];
   activeCategory?: string | null;
   appliedCode: AppliedCode | null;
+  // The product page has its own fixed bottom bar; one fixed bar is enough
+  // on a small screen, so there the header scrolls away on a phone.
+  stickyOnPhone?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -32,7 +39,11 @@ export function StoreHeader({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur-md">
+    <header
+      className={`top-0 z-30 border-b border-line bg-surface/90 backdrop-blur-md sm:sticky ${
+        stickyOnPhone ? "sticky" : "relative"
+      }`}
+    >
       <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-full">
           <Seal />
@@ -70,9 +81,12 @@ export function StoreHeader({
               </span>
             )}
           </Link>
-          <ThemeToggle />
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
           <Link
             href="/#code"
+            onClick={() => window.dispatchEvent(new Event(OPEN_CODE_EVENT))}
             className={`flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold transition-colors sm:h-11 sm:px-4 ${
               appliedCode
                 ? "bg-save-tint text-save-strong"
@@ -97,22 +111,58 @@ export function StoreHeader({
         </div>
       </div>
 
-      {categories.length > 0 && (
-        <nav
-          aria-label="Категории"
-          className="no-scrollbar mx-auto flex max-w-[1240px] gap-1.5 overflow-x-auto px-4 pb-3 sm:px-6"
-        >
-          <CategoryChip href={catalogHref()} active={activeCategory === null}>
-            Все товары
-          </CategoryChip>
-          {categories.map((c) => (
-            <CategoryChip key={c} href={catalogHref(c)} active={activeCategory === c}>
-              {c}
-            </CategoryChip>
-          ))}
-        </nav>
-      )}
+      <CategoryNav
+        categories={categories}
+        activeCategory={activeCategory}
+        className="hidden sm:flex"
+      />
     </header>
+  );
+}
+
+// The phone's category row: right under the header, but not sticky, so it
+// doesn't eat a fifth of a small screen while scrolling. Render it right
+// after <StoreHeader>.
+export function PhoneCategoryNav({
+  categories,
+  activeCategory = null,
+}: {
+  categories: string[];
+  activeCategory?: string | null;
+}) {
+  return (
+    <CategoryNav
+      categories={categories}
+      activeCategory={activeCategory}
+      className="flex pt-3 sm:hidden"
+    />
+  );
+}
+
+function CategoryNav({
+  categories,
+  activeCategory,
+  className,
+}: {
+  categories: string[];
+  activeCategory: string | null;
+  className: string;
+}) {
+  if (categories.length === 0) return null;
+  return (
+    <nav
+      aria-label="Категории"
+      className={`no-scrollbar mx-auto max-w-[1240px] gap-1.5 overflow-x-auto px-3 pb-3 sm:px-6 ${className}`}
+    >
+      <CategoryChip href={catalogHref()} active={activeCategory === null}>
+        Все товары
+      </CategoryChip>
+      {categories.map((c) => (
+        <CategoryChip key={c} href={catalogHref(c)} active={activeCategory === c}>
+          {c}
+        </CategoryChip>
+      ))}
+    </nav>
   );
 }
 

@@ -50,10 +50,14 @@ export function ProductCard({ product, className = "" }: { product: Product; cla
               <CategoryIcon name={product.category ?? ""} className="h-12 w-12" />
             </div>
           )}
-          <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
+          {/* Kept clear of the save button (top right). On a phone one
+              badge says it all: the discount %; "Акция" joins it from sm. */}
+          <div className="absolute top-2 right-14 left-2 flex flex-wrap gap-1.5">
             <DiscountBadge product={product} />
             {product.salePercent > 0 && (
-              <span className="rounded-full bg-warn px-2.5 py-1 text-xs font-bold text-white">Акция</span>
+              <span className="hidden rounded-full bg-warn px-2.5 py-1 text-xs font-bold text-white sm:inline">
+                Акция
+              </span>
             )}
           </div>
         </div>

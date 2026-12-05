@@ -126,6 +126,7 @@ export default function ProductPage() {
         categories={categories}
         activeCategory={product?.category ?? null}
         appliedCode={appliedCode}
+        stickyOnPhone={false}
       />
 
       <main className="mx-auto w-full max-w-[1240px] flex-1 px-3 pt-4 pb-28 sm:px-6 sm:pt-6 sm:pb-0">
@@ -177,7 +178,7 @@ export default function ProductPage() {
               <span className="line-clamp-1 text-ink-soft">{product.name}</span>
             </nav>
 
-            <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-8">
               <Gallery
                 key={`${product.id}-${selection.color ?? ""}`}
                 product={product}
@@ -600,7 +601,7 @@ function Gallery({
 
 function ProductSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr] lg:gap-8" aria-label="Загружаем товар">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-8" aria-label="Загружаем товар">
       <div className="aspect-square animate-pulse rounded-3xl bg-surface sm:aspect-[5/4]" />
       <div className="flex flex-col gap-4">
         <div className="h-4 w-24 animate-pulse rounded bg-surface" />
