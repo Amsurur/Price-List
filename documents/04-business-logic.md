@@ -4,6 +4,14 @@ The rules that must be **identical everywhere**. Put them in one shared module (
 
 ## 1. Discount & price
 
+**Currency (December 2026).** Prices — the product price and colour/config extras — are entered in **US dollars**, stored as integer **cents**, and shown to shoppers **only in somoni**. The rate is set in Настройки as somoni per $1, stored ×100 (`shop_settings.usd_rate_x100`, 9.70 → 970, allowed 5–20). Conversion happens once per pick, before any discount:
+
+```
+somoniPrice = round((price_usd_cents + extras_usd_cents) × usd_rate_x100 / 10000)   # nearest whole somoni
+```
+
+A reservation snapshots the somoni `unit_price` **and** the rate (`reservations.usd_rate_x100`); that price holds for as long as the reservation does, whatever the rate does later.
+
 Each product has **one** discount, and there is **one** student discount for the whole shop:
 
 - **Regular price** = `product.price`.

@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { createProductsBulk, imageSrc, uploadProductImage } from "@/lib/api";
 import { downloadProductsTemplate, parseProductsFile } from "@/lib/bulk-parse";
 import { formatMoney } from "@/lib/format";
+import { formatRate, formatUsd, previewSomoni } from "@/lib/usd";
+import { useShopSettings } from "@/lib/use-shop-settings";
+import { UsdInput } from "./usd-input";
 import type { BulkCreateResult, ProductInput } from "@/lib/types";
 
 const inputClass =
@@ -26,8 +29,8 @@ function rowIssues(data: ProductInput): string[] {
   const issues: string[] = [];
   if (!data.name.trim()) issues.push("Укажите название");
   else if (data.name.length > 200) issues.push("Название длиннее 200 символов");
-  if (!Number.isFinite(data.price) || data.price < 0) {
-    issues.push("Цена должна быть числом от 0");
+  if (!Number.isInteger(data.priceUsdCents) || data.priceUsdCents < 0) {
+    issues.push("Цена в долларах: число от 0, например 389.99");
   }
   if (
     data.salePercent !== undefined &&
@@ -310,6 +313,8 @@ function BulkRow({
 }) {
   const { data, result } = row;
   const issues = rowIssues(data);
+  // Preview only; the API converts for real at the saved rate.
+  const rate = useShopSettings()?.usdRateX100 ?? 1000;
   const created = result?.status === "created";
 
   return (
@@ -329,7 +334,7 @@ function BulkRow({
               {data.name || "Без названия"}
             </span>
             <span className="text-xs text-muted">
-              {data.price ? formatMoney(data.price) : "Цена не указана"}
+              {data.priceUsdCents > 0 ? formatUsd(data.priceUsdCents) : "Цена не указана"}
             </span>
           </span>
           {created ? (
@@ -416,15 +421,20 @@ function BulkRow({
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className={labelClass}>Цена</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                className={`mt-1 tabular ${inputClass}`}
-                value={data.price}
-                onChange={(e) => onChange({ price: Number(e.target.value) })}
-              />
+              <label className={labelClass}>Цена, $</label>
+              <div className="mt-1">
+                <UsdInput
+                  cents={data.priceUsdCents >= 0 ? data.priceUsdCents : null}
+                  ariaLabel="Цена, $"
+                  className={`tabular ${inputClass}`}
+                  onChange={(cents) => onChange({ priceUsdCents: cents ?? 0 })}
+                />
+              </div>
+              {data.priceUsdCents > 0 && (
+                <p className="mt-1 text-xs text-muted">
+                  = {formatMoney(previewSomoni(data.priceUsdCents, rate))} по курсу {formatRate(rate)}
+                </p>
+              )}
             </div>
             <div>
               <label className={labelClass}>Скидка для всех, %</label>
@@ -437,10 +447,12 @@ function BulkRow({
                 value={data.salePercent ?? 0}
                 onChange={(e) => onChange({ salePercent: Number(e.target.value) })}
               />
-              {data.price > 0 && (
+              {data.priceUsdCents > 0 && (
                 <p className="mt-1 text-xs text-muted">
                   Все увидят:{" "}
-                  {formatMoney(previewMemberPrice(data.price, data.salePercent ?? 0))}
+                  {formatMoney(
+                    previewMemberPrice(previewSomoni(data.priceUsdCents, rate), data.salePercent ?? 0),
+                  )}
                 </p>
               )}
             </div>

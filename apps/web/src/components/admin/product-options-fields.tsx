@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { imageSrc } from "@/lib/api";
+import { UsdInput } from "./usd-input";
 import type { ProductColor, ProductConfig, ProductSpec } from "@/lib/types";
 
 const inputClass =
@@ -90,17 +91,15 @@ export function ColorsField({
                 maxLength={60}
               />
             </label>
-            <label className="flex w-32 flex-col gap-1 text-xs font-medium text-muted">
-              Доплата
-              <input
-                type="number"
-                min={0}
-                inputMode="numeric"
+            <div className="flex w-32 flex-col gap-1 text-xs font-medium text-muted">
+              Доплата, $
+              <UsdInput
+                cents={c.extraPrice}
+                ariaLabel={`Доплата за цвет ${c.name}, $`}
                 className={`tabular ${inputClass}`}
-                value={c.extraPrice}
-                onChange={(e) => onChange(update(colors, i, { extraPrice: toInt(e.target.value) }))}
+                onChange={(cents) => onChange(update(colors, i, { extraPrice: cents ?? 0 }))}
               />
-            </label>
+            </div>
             <label className="flex w-28 flex-col gap-1 text-xs font-medium text-muted">
               Остаток
               <input
@@ -201,17 +200,15 @@ export function ConfigsField({
               maxLength={80}
             />
           </label>
-          <label className="flex w-32 flex-col gap-1 text-xs font-medium text-muted">
-            Доплата
-            <input
-              type="number"
-              min={0}
-              inputMode="numeric"
+          <div className="flex w-32 flex-col gap-1 text-xs font-medium text-muted">
+            Доплата, $
+            <UsdInput
+              cents={c.extraPrice}
+              ariaLabel={`Доплата за конфигурацию ${c.label}, $`}
               className={`tabular ${inputClass}`}
-              value={c.extraPrice}
-              onChange={(e) => onChange(update(configs, i, { extraPrice: toInt(e.target.value) }))}
+              onChange={(cents) => onChange(update(configs, i, { extraPrice: cents ?? 0 }))}
             />
-          </label>
+          </div>
           <button
             type="button"
             aria-label={`Удалить конфигурацию ${c.label}`}

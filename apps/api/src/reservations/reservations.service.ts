@@ -7,7 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 import { StudentCode } from '../entities/student-code.entity';
-import { memberPrice, optionsPrice } from '../common/pricing';
+import { variantPrice } from '../common/pricing';
 import { ProductsService } from '../products/products.service';
 import { StudentCodesService } from '../student-codes/student-codes.service';
 import { TelegramService } from '../telegram/telegram.service';
@@ -156,6 +156,16 @@ export class ReservationsService {
       throw new BadRequestException('Этот цвет закончился. Выберите другой.');
     }
 
+    // Priced in somoni at today's rate; the rate is kept with the snapshot.
+    const rateX100 = await this.products.rateX100();
+    const priced = variantPrice(
+      product,
+      color,
+      config,
+      code ? await this.products.studentPricing() : null,
+      rateX100,
+    );
+
     const entity = this.reservations.create({
       codeId: code?.id ?? null,
       studentName: dto.studentName?.trim() || code?.studentName || null,
@@ -165,13 +175,8 @@ export class ReservationsService {
       variant,
       color,
       config,
-      unitPrice: memberPrice(
-        {
-          price: optionsPrice(product, color, config),
-          salePercent: product.salePercent,
-        },
-        code ? await this.products.studentPricing() : null,
-      ),
+      unitPrice: priced.memberPrice,
+      usdRateX100: rateX100,
       quantity: dto.quantity ?? 1,
       status: 'new',
       note: dto.note?.trim() || null,
@@ -195,6 +200,7 @@ export class ReservationsService {
         code: view.code,
         studentContact: view.studentContact,
         note: view.note,
+        usdRateX100: view.usdRateX100,
       }),
     );
     return view;

@@ -13,7 +13,7 @@ Conventions: `id` is a UUID primary key (`gen_random_uuid()`); every table has `
 | description | text | short, shown on the card |
 | category | text | e.g. "Laptops" (free text, suggested via existing values) |
 | tags | text[] | lowercased, e.g. `{laptop, design, i7}` — used by filters and campaign scope |
-| price | integer, not null | **regular** price (before any discount) |
+| price_usd_cents | integer, not null | **regular** price in US cents ($389.99 → 38999), shown in somoni at the Настройки rate (see logic doc) |
 | member_discount | integer, default 15 | standard Softclub discount % for this item |
 | stock | integer, default 0 | physical stock on hand |
 | image_url | text | Supabase Storage URL; nullable → placeholder |
@@ -46,7 +46,8 @@ The heart of v1. One row per student. The code does three jobs: **verify** the s
 | student_contact | text, not null | phone / Telegram / whatever the shop uses |
 | product_id | uuid FK → products.id | reference (may later change or be deleted) |
 | product_name | text, not null | **snapshot** of the name at reservation time |
-| unit_price | integer, not null | **snapshot** of the price paid — member price if a code was used, regular price otherwise |
+| unit_price | integer, not null | **snapshot** of the somoni price — member price if a code was used, regular price otherwise |
+| usd_rate_x100 | integer, nullable | dollar rate (somoni per $1 ×100) when reserved; null on reservations from before dollar prices |
 | quantity | integer, default 1 | |
 | status | text, default 'new' | one of: `new`, `contacted`, `completed`, `cancelled` |
 | note | text | optional student note |

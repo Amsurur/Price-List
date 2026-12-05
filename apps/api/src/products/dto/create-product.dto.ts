@@ -91,9 +91,10 @@ export class CreateProductDto {
   )
   tags?: string[];
 
+  // US cents ($389.99 → 38999).
   @IsInt()
   @Min(0)
-  price: number;
+  priceUsdCents: number;
 
   // Standard Softclub discount %, clamped 0–90 (see documents/04-business-logic.md).
 

@@ -16,16 +16,16 @@ const products: Partial<Product>[] = [
       {
         name: 'Серебристый',
         hex: '#C9CCD3',
-        extraPrice: 50,
+        extraPrice: 5000,
         images: [],
         stock: 2,
       },
-      { name: 'Синий', hex: '#2B4C8C', extraPrice: 50, images: [], stock: 0 },
+      { name: 'Синий', hex: '#2B4C8C', extraPrice: 5000, images: [], stock: 0 },
     ],
     audience: ['Для дизайна', 'Для учёбы', 'Для монтажа видео'],
     configs: [
       { label: '16 ГБ / 512 ГБ', extraPrice: 0 },
-      { label: '32 ГБ / 1 ТБ', extraPrice: 250 },
+      { label: '32 ГБ / 1 ТБ', extraPrice: 25000 },
     ],
     specs: [
       { label: 'Процессор', value: 'Intel Core i7-13700H' },
@@ -33,7 +33,7 @@ const products: Partial<Product>[] = [
       { label: 'Вес', value: '1.8 кг' },
     ],
     tags: ['laptop', 'design', 'i7'],
-    price: 1200,
+    priceUsdCents: 120000,
     stock: 6,
   },
   {
@@ -48,7 +48,7 @@ const products: Partial<Product>[] = [
       { label: 'Память', value: '8 ГБ' },
     ],
     tags: ['laptop', 'student', 'i5'],
-    price: 750,
+    priceUsdCents: 75000,
     stock: 2,
   },
   {
@@ -56,7 +56,7 @@ const products: Partial<Product>[] = [
     description: 'Tower PC with a dedicated GPU for 3D and video.',
     category: 'Desktops',
     tags: ['desktop', 'pc', 'gpu'],
-    price: 1500,
+    priceUsdCents: 150000,
     stock: 3,
   },
   {
@@ -65,7 +65,7 @@ const products: Partial<Product>[] = [
     category: 'Monitors',
     brand: 'Dell',
     tags: ['monitor', '4k', 'display'],
-    price: 420,
+    priceUsdCents: 42000,
     stock: 10,
   },
   {
@@ -74,7 +74,7 @@ const products: Partial<Product>[] = [
     category: 'Printers',
     brand: 'HP',
     tags: ['printer', 'laser', 'colour'],
-    price: 320,
+    priceUsdCents: 32000,
     stock: 0,
   },
   {
@@ -83,7 +83,7 @@ const products: Partial<Product>[] = [
     category: 'Accessories',
     brand: 'Logitech',
     tags: ['keyboard', 'accessory'],
-    price: 90,
+    priceUsdCents: 9000,
     stock: 25,
   },
 ];

@@ -4,6 +4,7 @@
 import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import type { ProductColor, ProductConfig, ProductInput, ProductSpec } from "./types";
+import { parseUsd } from "./usd";
 
 export interface ParsedProductRow {
   // Client-only key for React lists/editing — never sent to the API.
@@ -21,7 +22,7 @@ const TEMPLATE_HEADERS = [
   "Бренд",
   "Категория",
   "Теги",
-  "Цена",
+  "Цена, $",
   "Скидка для всех, %",
   "Остаток",
   "Описание",
@@ -61,6 +62,16 @@ function toNumber(value: unknown, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+// A dollar amount from a cell (389.99 as a number, or "389,99" / "$389.99" as
+// text) → cents. -1 when it isn't a valid amount, so the review screen flags it.
+function toCents(value: unknown): number {
+  if (value === undefined || value === null || value === "") return 0;
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : -1;
+  }
+  return parseUsd(String(value)) ?? -1;
+}
+
 function toText(value: unknown): string | undefined {
   const s = value === undefined || value === null ? "" : String(value).trim();
   return s.length > 0 ? s : undefined;
@@ -84,12 +95,17 @@ function jsonList<T>(value: unknown): T[] | undefined {
 }
 
 function fromTemplateRow(row: Record<string, unknown>): ProductInput {
+  // Older templates had "Цена" in somoni. Refuse it rather than read 3500c as
+  // $3500 — a tenfold price is worse than an honest error.
+  if (!("Цена, $" in row) && "Цена" in row) {
+    throw new ParseError("Укажите цену в долларах: столбец «Цена, $». Скачайте новый шаблон.");
+  }
   return {
     name: toText(row["Название"]) ?? "",
     brand: toText(row["Бренд"]),
     category: toText(row["Категория"]),
     tags: toTags(row["Теги"]),
-    price: toNumber(row["Цена"], 0),
+    priceUsdCents: toCents(row["Цена, $"]),
     // Older templates named this column "Скидка для студентов, %".
     salePercent: toNumber(row["Скидка для всех, %"] ?? row["Скидка для студентов, %"], 0),
     stock: toNumber(row["Остаток"], 0),
@@ -101,12 +117,15 @@ function fromTemplateRow(row: Record<string, unknown>): ProductInput {
 }
 
 function fromJsonRow(row: Record<string, unknown>): ProductInput {
+  if (row.priceUsdCents === undefined && row.price !== undefined) {
+    throw new ParseError("Укажите цену в долларах: поле priceUsdCents (в центах, $389.99 → 38999).");
+  }
   return {
     name: toText(row.name) ?? "",
     brand: toText(row.brand),
     category: toText(row.category),
     tags: toTags(row.tags),
-    price: toNumber(row.price, 0),
+    priceUsdCents: toNumber(row.priceUsdCents, 0),
     salePercent: toNumber(row.salePercent, 0),
     stock: toNumber(row.stock, 0),
     description: toText(row.description),
@@ -204,7 +223,7 @@ export async function downloadProductsTemplate(): Promise<void> {
     "Lenovo",
     "Ноутбуки",
     "ноутбук, для учёбы",
-    4500000,
+    389.99,
     5,
     3,
     "Лёгкий ноутбук для учёбы",

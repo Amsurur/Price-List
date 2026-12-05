@@ -12,12 +12,15 @@ export function newReservationMessage(params: {
   code: string;
   studentContact: string;
   note: string | null;
+  // Somoni per $1 ×100 at the time of the reservation, if known.
+  usdRateX100?: number | null;
 }): string {
   const total = params.unitPrice * params.quantity;
   const lines = [
     '🆕 <b>Новая бронь</b>',
     `Товар: ${escapeHtml(params.productName)} × ${params.quantity}`,
-    `Сумма: ${total}`,
+    `Сумма: ${total}c` +
+      (params.usdRateX100 ? ` (курс ${params.usdRateX100 / 100})` : ''),
     `Студент: ${escapeHtml(params.studentName ?? '—')} (${escapeHtml(params.code)})`,
     `Контакт: ${escapeHtml(params.studentContact)}`,
   ];

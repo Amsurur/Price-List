@@ -21,6 +21,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { deleteProduct, imageSrc, listProducts, reorderProducts } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { formatUsd } from "@/lib/usd";
 import type { Product } from "@/lib/types";
 
 type State =
@@ -363,12 +364,13 @@ function ProductRow({
       <div className="w-28 text-right tabular">
         {discounted && (
           <div className="text-xs text-muted line-through">
-            {formatMoney(product.price)}
+            {formatMoney(product.listPrice)}
           </div>
         )}
         <div className="font-display font-semibold text-ink">
           {formatMoney(product.memberPrice)}
         </div>
+        <div className="text-xs text-muted">{formatUsd(product.priceUsdCents)}</div>
       </div>
 
       <div className="flex items-center gap-2">

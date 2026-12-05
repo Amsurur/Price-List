@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { RATE_MAX_X100, RATE_MIN_X100 } from '../../common/pricing';
 import {
   IsInt,
   IsOptional,
@@ -53,6 +54,13 @@ export class UpdateSettingsDto {
   @Min(0)
   @Max(90)
   studentDiscount?: number;
+
+  // Somoni per $1 ×100 (9.70 → 970). Bounded to catch typos like 97.
+  @IsOptional()
+  @IsInt()
+  @Min(RATE_MIN_X100, { message: 'Курс — от 5 до 20 сомони за $1' })
+  @Max(RATE_MAX_X100, { message: 'Курс — от 5 до 20 сомони за $1' })
+  usdRateX100?: number;
 
   @IsOptional()
   @Transform(emptyToNull)

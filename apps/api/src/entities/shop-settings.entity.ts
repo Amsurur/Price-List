@@ -32,6 +32,11 @@ export class ShopSettings {
   @Column('integer', { name: 'student_discount', default: 10 })
   studentDiscount: number;
 
+  // Dollar rate: somoni per $1, ×100 so it stays an integer (10.25 → 1025).
+  // Every storefront price is the product's dollar price × this rate.
+  @Column('integer', { name: 'usd_rate_x100', default: 1000 })
+  usdRateX100: number;
+
   // Optional link to the shop on a map (2GIS, Google Maps…).
   @Column('text', { name: 'map_url', nullable: true })
   mapUrl: string | null;

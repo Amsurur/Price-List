@@ -7,14 +7,18 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { DataSource, Repository } from 'typeorm';
-import { Product } from '../entities/product.entity';
+import {
+  Product,
+  ProductColor,
+  ProductConfig,
+} from '../entities/product.entity';
 import { ProductImage } from '../entities/product-image.entity';
 import {
-  memberPrice,
   PricingCode,
-  saving,
   stockLabel,
+  toSomoni,
   VariantPrice,
+  variantPrice,
   variantPrices,
 } from '../common/pricing';
 import { SettingsService } from '../settings/settings.service';
@@ -30,8 +34,10 @@ const IMAGE_URL_ID = /\/products\/images\/([0-9a-f-]{36})$/i;
 // What the API returns: the stored product plus the computed pricing/stock
 // fields, so the web never re-implements the discount maths.
 export interface ProductView extends Product {
-  // Regular price of the default pick (first colour + first configuration);
-  // equals `price` when the default options add nothing.
+  // Each option's extra converted to somoni, for the storefront's "+120c".
+  colors: (ProductColor & { extraSomoni: number })[];
+  configs: (ProductConfig & { extraSomoni: number })[];
+  // Regular somoni price of the default pick (first colour + first config).
   listPrice: number;
   memberPrice: number;
   saving: number;
@@ -100,12 +106,22 @@ export class ProductsService {
   // pricing.ts) — never both added together.
   private toView(
     product: Product,
+    rateX100: number,
     code: PricingCode | null = null,
     popularity = 0,
   ): ProductView {
-    const variants = variantPrices(product, code);
+    const variants = variantPrices(product, code, rateX100);
+    const fallback = variantPrice(product, null, null, code, rateX100);
     return {
       ...product,
+      colors: product.colors.map((c) => ({
+        ...c,
+        extraSomoni: toSomoni(c.extraPrice, rateX100),
+      })),
+      configs: product.configs.map((c) => ({
+        ...c,
+        extraSomoni: toSomoni(c.extraPrice, rateX100),
+      })),
       // Derived live so correctness never depends on the backfill script's
       // timing: falls back to the legacy single imageUrl until images is
       // populated (see backfill-product-images.ts).
@@ -116,9 +132,9 @@ export class ProductsService {
             ? [product.imageUrl]
             : [],
       // The headline price is the default pick: first colour + first config.
-      listPrice: variants[0]?.price ?? product.price,
-      memberPrice: variants[0]?.memberPrice ?? memberPrice(product, code),
-      saving: variants[0]?.saving ?? saving(product, code),
+      listPrice: (variants[0] ?? fallback).price,
+      memberPrice: (variants[0] ?? fallback).memberPrice,
+      saving: (variants[0] ?? fallback).saving,
       stockLabel: stockLabel(product.stock),
       popularity,
       variants,
@@ -153,7 +169,10 @@ export class ProductsService {
       : null;
     const pricingCode = code ? await this.studentPricing() : null;
     const popular = await this.popularity();
-    return rows.map((p) => this.toView(p, pricingCode, popular.get(p.id) ?? 0));
+    const rate = await this.rateX100();
+    return rows.map((p) =>
+      this.toView(p, rate, pricingCode, popular.get(p.id) ?? 0),
+    );
   }
 
   // The pricing input for a verified student: the student discount from
@@ -163,19 +182,24 @@ export class ProductsService {
     return { studentDiscount };
   }
 
+  // Somoni per dollar ×100, from Настройки.
+  async rateX100(): Promise<number> {
+    return (await this.settings.get()).usdRateX100;
+  }
+
   async findOne(id: string): Promise<ProductView> {
     const product = await this.products.findOne({ where: { id } });
     if (!product) {
       throw new NotFoundException('Товар не найден');
     }
-    return this.toView(product);
+    return this.toView(product, await this.rateX100());
   }
 
   async create(dto: CreateProductDto): Promise<ProductView> {
     const sortOrder = await this.nextSortOrder();
     const product = this.products.create({ ...dto, sortOrder });
     const saved = await this.products.save(product);
-    return this.toView(saved);
+    return this.toView(saved, await this.rateX100());
   }
 
   // Bulk upload from the admin's spreadsheet/JSON review screen. Each row is
@@ -262,7 +286,7 @@ export class ProductsService {
     if (removedIds.length > 0) {
       await this.productImages.delete(removedIds);
     }
-    return this.toView(saved);
+    return this.toView(saved, await this.rateX100());
   }
 
   async remove(id: string): Promise<void> {

@@ -14,6 +14,7 @@ function makeReservation(overrides: Partial<Reservation> = {}): Reservation {
     color: null,
     config: null,
     unitPrice: 679,
+    usdRateX100: 1000,
     quantity: 2,
     status: 'new',
     note: null,
@@ -35,6 +36,7 @@ describe('ReservationsService', () => {
     findOne: jest.Mock;
     decrementStock: jest.Mock;
     studentPricing: jest.Mock;
+    rateX100: jest.Mock;
   };
   let telegram: { notify: jest.Mock<Promise<undefined>, [string]> };
 
@@ -53,6 +55,7 @@ describe('ReservationsService', () => {
       findOne: jest.fn(),
       decrementStock: jest.fn(() => Promise.resolve(undefined)),
       studentPricing: jest.fn(() => Promise.resolve({ studentDiscount: 10 })),
+      rateX100: jest.fn(() => Promise.resolve(1000)),
     };
     telegram = {
       notify: jest.fn<Promise<undefined>, [string]>(() =>
@@ -92,7 +95,7 @@ describe('ReservationsService', () => {
         name: 'Laptop',
         colors: [],
         configs: [],
-        price: 799,
+        priceUsdCents: 7990,
         salePercent: 5,
         stock: 0,
       });
@@ -117,7 +120,7 @@ describe('ReservationsService', () => {
         name: 'Laptop',
         colors: [],
         configs: [],
-        price: 800,
+        priceUsdCents: 8000,
         salePercent: 5,
         stock: 3,
       });
@@ -146,7 +149,7 @@ describe('ReservationsService', () => {
         name: 'Laptop',
         colors: [],
         configs: [],
-        price: 800,
+        priceUsdCents: 8000,
         salePercent: 5,
         stock: 3,
       });
@@ -169,13 +172,13 @@ describe('ReservationsService', () => {
       name: 'Laptop',
       colors: [
         { name: 'Серый', hex: '#5B6070', extraPrice: 0, images: [] },
-        { name: 'Серебристый', hex: '#C9CCD3', extraPrice: 100, images: [] },
+        { name: 'Серебристый', hex: '#C9CCD3', extraPrice: 1000, images: [] },
       ],
       configs: [
         { label: '16/512', extraPrice: 0 },
-        { label: '24/1TB', extraPrice: 300 },
+        { label: '24/1TB', extraPrice: 3000 },
       ],
-      price: 800,
+      priceUsdCents: 8000,
       salePercent: 20,
       stock: 3,
     };
@@ -191,6 +194,7 @@ describe('ReservationsService', () => {
       });
 
       expect(result.variant).toBe('Серебристый · 24/1TB');
+      expect(result.usdRateX100).toBe(1000);
       expect(result.unitPrice).toBe(960); // (800 + 100 + 300) * 0.8
       expect(telegram.notify.mock.calls[0][0]).toContain(
         'Серебристый · 24/1TB',

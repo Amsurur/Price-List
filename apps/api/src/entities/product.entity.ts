@@ -6,7 +6,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-// One colour a product comes in. extraPrice is added to the base price;
+// One colour a product comes in. extraPrice (USD cents) is added to the base price;
 // images (a subset of the product's photos) show when the colour is picked.
 export interface ProductColor {
   name: string;
@@ -17,7 +17,8 @@ export interface ProductColor {
   stock?: number | null;
 }
 
-// One configuration (e.g. "16 ГБ / 512 ГБ"), priced on top of the base.
+// One configuration (e.g. "16 ГБ / 512 ГБ"), priced on top of the base
+// (extraPrice in USD cents).
 export interface ProductConfig {
   label: string;
   extraPrice: number;
@@ -29,7 +30,8 @@ export interface ProductSpec {
   value: string;
 }
 
-// Catalogue item. Money is a whole-unit integer; sale_percent is a percent 0–90.
+// Catalogue item. Prices are US dollars stored as integer cents and shown in
+// somoni at the rate from Настройки; sale_percent is a percent 0–90.
 // See documents/03-data-model.md.
 @Entity('products')
 export class Product {
@@ -53,9 +55,9 @@ export class Product {
   @Column('text', { array: true, default: () => "'{}'" })
   tags: string[];
 
-  // Regular price, before any discount.
-  @Column('integer')
-  price: number;
+  // Regular price in US cents ($389.99 → 38999), before any discount.
+  @Column('integer', { name: 'price_usd_cents' })
+  priceUsdCents: number;
 
   // The product's one discount: a sale for everyone, no code needed (the
   // "Акция" badge); 0 means none. Students with a code get the shop-wide

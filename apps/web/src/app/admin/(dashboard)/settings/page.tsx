@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getSettings, updateSettings } from "@/lib/api";
+import { getSettings, listProducts, updateSettings } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
+import {
+  formatRate,
+  parseRate,
+  previewSomoni,
+  RATE_MAX_X100,
+  RATE_MIN_X100,
+} from "@/lib/usd";
 import type { ShopSettings } from "@/lib/types";
 
 const inputClass =
@@ -25,13 +33,24 @@ export default function SettingsPage() {
     hours: "",
     holdDays: "3",
     studentDiscount: "10",
+    usdRate: "10",
     mapUrl: "",
   });
+  // The rate as saved, to spot a change that needs confirming.
+  const [savedRate, setSavedRate] = useState(1000);
+  // A rate change waiting for "Да": the old and new rate, plus one product
+  // priced both ways so a typo (97 instead of 9.7) is obvious.
+  const [rateCheck, setRateCheck] = useState<{
+    from: number;
+    to: number;
+    example: { name: string; before: number; after: number } | null;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function fill(s: ShopSettings) {
+    setSavedRate(s.usdRateX100);
     setForm({
       address: s.address ?? "",
       phone: s.phone ?? "",
@@ -39,6 +58,7 @@ export default function SettingsPage() {
       hours: s.hours ?? "",
       holdDays: String(s.holdDays),
       studentDiscount: String(s.studentDiscount),
+      usdRate: formatRate(s.usdRateX100),
       mapUrl: s.mapUrl ?? "",
     });
   }
@@ -66,6 +86,35 @@ export default function SettingsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError(null);
+    const rate = parseRate(form.usdRate);
+    if (rate === null || rate < RATE_MIN_X100 || rate > RATE_MAX_X100) {
+      setError("Курс — число от 5 до 20, например 9.7");
+      return;
+    }
+    if (rate !== savedRate) {
+      // Ask first: the rate changes every price in the shop at once.
+      let example: { name: string; before: number; after: number } | null = null;
+      try {
+        const [first] = await listProducts();
+        if (first) {
+          example = {
+            name: first.name,
+            before: previewSomoni(first.priceUsdCents, savedRate),
+            after: previewSomoni(first.priceUsdCents, rate),
+          };
+        }
+      } catch {
+        // The example is a nicety; the confirmation still shows the rates.
+      }
+      setRateCheck({ from: savedRate, to: rate, example });
+      return;
+    }
+    await save(rate);
+  }
+
+  async function save(rate: number) {
+    setRateCheck(null);
     setSaving(true);
     setError(null);
     try {
@@ -76,6 +125,7 @@ export default function SettingsPage() {
         hours: form.hours,
         holdDays: Number(form.holdDays) || 3,
         studentDiscount: Math.min(90, Math.max(0, Math.round(Number(form.studentDiscount) || 0))),
+        usdRateX100: rate,
         mapUrl: form.mapUrl,
       });
       fill(updated);
@@ -186,6 +236,53 @@ export default function SettingsPage() {
               />
             </label>
           </div>
+
+          <label className={labelClass}>
+            Курс доллара, сомони за $1
+            <input
+              inputMode="decimal"
+              className={`tabular ${inputClass} sm:max-w-[200px]`}
+              value={form.usdRate}
+              onChange={(e) => {
+                set("usdRate", e.target.value);
+                setRateCheck(null);
+              }}
+              placeholder="10"
+            />
+            <span className="text-xs font-normal text-muted">
+              Цены товаров вводятся в долларах, покупатели видят сомони по этому курсу. От 5 до 20, можно дробный: 9.7.
+            </span>
+          </label>
+
+          {rateCheck && (
+            <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-tint px-4 py-3 text-sm text-ink">
+              <p className="font-semibold">
+                Курс {formatRate(rateCheck.from)} → {formatRate(rateCheck.to)}. Все цены на сайте пересчитаются.
+              </p>
+              {rateCheck.example && (
+                <p className="mt-1">
+                  {rateCheck.example.name}: {formatMoney(rateCheck.example.before)} →{" "}
+                  <span className="font-semibold">{formatMoney(rateCheck.example.after)}</span>
+                </p>
+              )}
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => save(rateCheck.to)}
+                  className="h-10 rounded-full bg-brand px-4 font-display text-sm font-semibold text-white hover:bg-brand-strong"
+                >
+                  Да, сменить курс
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRateCheck(null)}
+                  className="h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
 
           <label className={labelClass}>
             Скидка студентам по коду, %

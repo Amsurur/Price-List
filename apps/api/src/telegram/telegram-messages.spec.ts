@@ -15,7 +15,7 @@ describe('newReservationMessage', () => {
       note: null,
     });
 
-    expect(message).toContain('Сумма: 600');
+    expect(message).toContain('Сумма: 600c');
   });
 
   it('escapes HTML-special characters in free-text fields', () => {

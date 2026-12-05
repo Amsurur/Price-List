@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSettings, listProducts, updateProduct, updateSettings } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { formatUsd } from "@/lib/usd";
 import { InlineDiscountEditor } from "@/components/admin/inline-discount-editor";
 import type { Product, ShopSettings } from "@/lib/types";
 
@@ -141,7 +142,8 @@ export default function DiscountsPage() {
                         </div>
                         <div className="text-xs text-muted">
                           {product.category ?? "Без категории"} ·{" "}
-                          {formatMoney(product.price)}
+                          {formatUsd(product.priceUsdCents)} →{" "}
+                          {formatMoney(product.listPrice)}
                         </div>
                       </div>
                       <InlineDiscountEditor

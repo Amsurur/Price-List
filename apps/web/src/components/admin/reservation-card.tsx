@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { updateReservationStatus } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { formatRate } from "@/lib/usd";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 import { CloseIcon } from "@/components/ui/icons";
 import { shortWhen } from "./reservation-status";
@@ -74,8 +75,13 @@ export function ReservationCard({
         >
           {reservation.codeId ? reservation.code : "Без кода"}
         </span>
-        <span className="tabular font-display text-lg font-bold text-ink">
+        <span className="tabular text-right font-display text-lg font-bold text-ink">
           {formatMoney(reservation.unitPrice * reservation.quantity)}
+          {reservation.usdRateX100 && (
+            <span className="block font-sans text-xs font-normal text-muted">
+              курс {formatRate(reservation.usdRateX100)}
+            </span>
+          )}
         </span>
       </div>
 

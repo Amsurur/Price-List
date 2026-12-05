@@ -217,7 +217,7 @@ export default function ProductPage() {
                         key={c.name}
                         active={c.name === selection.color}
                         onClick={() => setPickedColor(c.name)}
-                        extra={c.extraPrice}
+                        extra={c.extraSomoni}
                         unavailable={soldOut(c)}
                       >
                         <span
@@ -238,7 +238,7 @@ export default function ProductPage() {
                         key={c.label}
                         active={c.label === selection.config}
                         onClick={() => setPickedConfig(c.label)}
-                        extra={c.extraPrice}
+                        extra={c.extraSomoni}
                       >
                         {c.label}
                       </OptionButton>

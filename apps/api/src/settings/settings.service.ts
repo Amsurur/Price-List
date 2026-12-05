@@ -18,7 +18,12 @@ export class SettingsService {
     const existing = await this.settings.findOne({ where: { id: ID } });
     if (existing) return existing;
     return this.settings.save(
-      this.settings.create({ id: ID, holdDays: 3, studentDiscount: 10 }),
+      this.settings.create({
+        id: ID,
+        holdDays: 3,
+        studentDiscount: 10,
+        usdRateX100: 1000,
+      }),
     );
   }
 

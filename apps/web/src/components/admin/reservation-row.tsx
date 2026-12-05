@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { updateReservationStatus } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { formatRate } from "@/lib/usd";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 import { STATUS_LABEL, STATUS_STYLE } from "./reservation-status";
 
@@ -52,7 +53,8 @@ export function ReservationRow({
           {reservation.variant ? ` · ${reservation.variant}` : ""}
         </div>
         <div className="text-xs text-muted">
-          {formatMoney(reservation.unitPrice * reservation.quantity)} ·{" "}
+          {formatMoney(reservation.unitPrice * reservation.quantity)}
+          {reservation.usdRateX100 ? ` (курс ${formatRate(reservation.usdRateX100)})` : ""} ·{" "}
           {reservation.code}
         </div>
       </div>

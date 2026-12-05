@@ -5,6 +5,7 @@
 
 // A product's discount input: one sale percent that everyone gets.
 export interface PricingProduct {
+  // Somoni, already converted from dollars (see toSomoni).
   price: number;
   // Discount for everyone, no code needed (the "Акция" badge); 0 = none.
   // Optional so callers that only care about the base price still type-check.
@@ -50,9 +51,24 @@ export function saving(
   return product.price - memberPrice(product, code);
 }
 
+// Prices are entered in US dollars (stored as cents) and shown in somoni.
+// The rate lives in Настройки as hundredths of a somoni per dollar
+// (10.25 → 1025), so all money stays in integers.
+export const RATE_MIN_X100 = 500;
+export const RATE_MAX_X100 = 2000;
+
+// USD cents → whole somoni at the given rate, rounded to the nearest somoni.
+// $389.99 at 9.70 → 38999 × 970 / 10000 = 3782.9 → 3783.
+export function toSomoni(usdCents: number, rateX100: number): number {
+  return Math.round((usdCents * rateX100) / 10000);
+}
+
 // A product with options: the chosen colour and configuration each add their
-// extraPrice to the base price; the discount then applies to the total.
+// extraPrice (USD cents) to the base price; the total is converted to somoni
+// once, then the discount applies.
 export interface PricingOptions {
+  priceUsdCents: number;
+  salePercent?: number;
   colors: { name: string; extraPrice: number }[];
   configs: { label: string; extraPrice: number }[];
 }
@@ -60,29 +76,52 @@ export interface PricingOptions {
 export interface VariantPrice {
   color: string | null;
   config: string | null;
+  // Somoni, before / after the discount.
   price: number;
   memberPrice: number;
   saving: number;
 }
 
-// Base price plus the chosen options' extras. Unknown names add nothing —
-// callers that must reject unknown options check that themselves.
-export function optionsPrice(
-  product: PricingProduct & PricingOptions,
+// Base price plus the chosen options' extras, in USD cents. Unknown names add
+// nothing — callers that must reject unknown options check that themselves.
+export function optionsUsdCents(
+  product: PricingOptions,
   color: string | null,
   config: string | null,
 ): number {
   const c = product.colors.find((x) => x.name === color);
   const k = product.configs.find((x) => x.label === config);
-  return product.price + (c?.extraPrice ?? 0) + (k?.extraPrice ?? 0);
+  return product.priceUsdCents + (c?.extraPrice ?? 0) + (k?.extraPrice ?? 0);
+}
+
+// The somoni price of one pick, before and after the discount.
+export function variantPrice(
+  product: PricingOptions,
+  color: string | null,
+  config: string | null,
+  code: PricingCode | null,
+  rateX100: number,
+): VariantPrice {
+  const priced = {
+    price: toSomoni(optionsUsdCents(product, color, config), rateX100),
+    salePercent: product.salePercent,
+  };
+  return {
+    color,
+    config,
+    price: priced.price,
+    memberPrice: memberPrice(priced, code),
+    saving: saving(priced, code),
+  };
 }
 
 // Every colour × configuration combination, priced. Products have a handful
 // of options at most, so the full table is small and lets the storefront show
-// the right price for any pick without redoing the discount maths.
+// the right price for any pick without redoing the maths.
 export function variantPrices(
-  product: PricingProduct & PricingOptions,
+  product: PricingOptions,
   code: PricingCode | null,
+  rateX100: number,
 ): VariantPrice[] {
   const colors = product.colors.length
     ? product.colors.map((c) => c.name)
@@ -93,17 +132,7 @@ export function variantPrices(
   const rows: VariantPrice[] = [];
   for (const color of colors) {
     for (const config of configs) {
-      const priced = {
-        price: optionsPrice(product, color, config),
-        salePercent: product.salePercent,
-      };
-      rows.push({
-        color,
-        config,
-        price: priced.price,
-        memberPrice: memberPrice(priced, code),
-        saving: saving(priced, code),
-      });
+      rows.push(variantPrice(product, color, config, code, rateX100));
     }
   }
   return rows;

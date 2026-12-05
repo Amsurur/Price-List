@@ -53,6 +53,12 @@ export class Reservation {
   @Column('integer', { name: 'unit_price' })
   unitPrice: number;
 
+  // The dollar rate (somoni per $1 ×100) when the reservation was made, so a
+  // later rate change never rewrites what the student was quoted. Null on
+  // reservations made before prices moved to dollars.
+  @Column('integer', { name: 'usd_rate_x100', nullable: true })
+  usdRateX100: number | null;
+
   @Column('integer', { default: 1 })
   quantity: number;
 

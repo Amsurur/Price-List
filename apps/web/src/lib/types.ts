@@ -1,7 +1,8 @@
 // Shared types matching the API's product response (apps/api ProductView).
-// Money is a whole-unit integer; salePercent is a percent 0–90.
+// Prices are entered in US dollars (stored as cents) and shown in somoni,
+// converted by the API at the rate from Настройки. salePercent is 0–90.
 
-// A colour option: extraPrice adds to the base price; images are a subset of
+// A colour option: extraPrice (USD cents) adds to the base price; images are a subset of
 // the product's photos shown when this colour is picked.
 export interface ProductColor {
   name: string;
@@ -14,8 +15,13 @@ export interface ProductColor {
 
 export interface ProductConfig {
   label: string;
+  // USD cents.
   extraPrice: number;
 }
+
+// An option as the API returns it: its extra also converted to somoni.
+export type PricedColor = ProductColor & { extraSomoni: number };
+export type PricedConfig = ProductConfig & { extraSomoni: number };
 
 export interface ProductSpec {
   label: string;
@@ -45,7 +51,8 @@ export interface Product {
   category: string | null;
   brand: string | null;
   tags: string[];
-  price: number;
+  // Regular price in USD cents ($389.99 → 38999).
+  priceUsdCents: number;
   // The product's one discount, for everyone ("Акция"). A student with a code
   // gets the shop-wide student discount instead when it is bigger.
   salePercent: number;
@@ -57,13 +64,13 @@ export interface Product {
   active: boolean;
   // Manual display order set via admin drag-and-drop; lower sorts first.
   sortOrder: number;
-  colors: ProductColor[];
-  configs: ProductConfig[];
+  colors: PricedColor[];
+  configs: PricedConfig[];
   specs: ProductSpec[];
   createdAt: string;
   updatedAt: string;
   // Computed by the API (never recompute discount maths in the web app).
-  // listPrice/memberPrice/saving are for the default pick (first options).
+  // listPrice/memberPrice/saving are somoni, for the default pick (first options).
   listPrice: number;
   memberPrice: number;
   saving: number;
@@ -80,7 +87,8 @@ export interface ProductInput {
   category?: string;
   brand?: string;
   tags?: string[];
-  price: number;
+  // USD cents.
+  priceUsdCents: number;
   salePercent?: number;
   audience?: string[];
   stock?: number;
@@ -150,6 +158,8 @@ export interface Reservation {
   color: string | null;
   config: string | null;
   unitPrice: number;
+  // Somoni per $1 ×100 when it was made; null on older reservations.
+  usdRateX100: number | null;
   quantity: number;
   status: ReservationStatus;
   note: string | null;
@@ -190,6 +200,8 @@ export interface ShopSettings {
   // Student discount %, the same for every product (instead of the sale when
   // it is bigger, never added to it).
   studentDiscount: number;
+  // Somoni per $1 ×100 (9.70 → 970).
+  usdRateX100: number;
   mapUrl: string | null;
 }
 

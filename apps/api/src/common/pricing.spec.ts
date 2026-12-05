@@ -2,7 +2,8 @@ import {
   clampDiscount,
   effectiveDiscount,
   memberPrice,
-  optionsPrice,
+  optionsUsdCents,
+  toSomoni,
   saving,
   variantPrices,
   stockLabel,
@@ -91,28 +92,51 @@ describe('pricing', () => {
     });
   });
 
+  describe('toSomoni', () => {
+    it('converts dollar cents at the rate and rounds to a whole somoni', () => {
+      // $389.99 × 9.70 = 3782.9 → 3783
+      expect(toSomoni(38999, 970)).toBe(3783);
+      // $350 × 10 = 3500
+      expect(toSomoni(35000, 1000)).toBe(3500);
+      // $0.04 × 10 = 0.4 → 0
+      expect(toSomoni(4, 1000)).toBe(0);
+    });
+
+    it('applies the discount to the converted, rounded price', () => {
+      const [row] = variantPrices(
+        { priceUsdCents: 38999, salePercent: 5, colors: [], configs: [] },
+        { studentDiscount: 10 },
+        970,
+      );
+      // 3783 somoni, student 10% → 3404.7 → 3405
+      expect(row).toMatchObject({ price: 3783, memberPrice: 3405 });
+    });
+  });
+
   describe('options', () => {
+    // $100 base, extras $10 and $50, at 10 somoni per $1.
+    const RATE = 1000;
     const product = {
-      price: 1000,
+      priceUsdCents: 10000,
       salePercent: 10,
       colors: [
         { name: 'Серый', extraPrice: 0 },
-        { name: 'Серебристый', extraPrice: 100 },
+        { name: 'Серебристый', extraPrice: 1000 },
       ],
       configs: [
         { label: '16/512', extraPrice: 0 },
-        { label: '24/1TB', extraPrice: 500 },
+        { label: '24/1TB', extraPrice: 5000 },
       ],
     };
 
-    it('adds the chosen extras to the base price', () => {
-      expect(optionsPrice(product, 'Серебристый', '24/1TB')).toBe(1600);
-      expect(optionsPrice(product, null, null)).toBe(1000);
-      expect(optionsPrice(product, 'Нет такого', null)).toBe(1000);
+    it('adds the chosen extras to the base price, in cents', () => {
+      expect(optionsUsdCents(product, 'Серебристый', '24/1TB')).toBe(16000);
+      expect(optionsUsdCents(product, null, null)).toBe(10000);
+      expect(optionsUsdCents(product, 'Нет такого', null)).toBe(10000);
     });
 
     it('prices every combination with the discount on the total', () => {
-      const rows = variantPrices(product, { studentDiscount: 15 });
+      const rows = variantPrices(product, { studentDiscount: 15 }, RATE);
       expect(rows).toHaveLength(4);
       const top = rows.find(
         (r) => r.color === 'Серебристый' && r.config === '24/1TB',
@@ -127,7 +151,11 @@ describe('pricing', () => {
     });
 
     it('returns one row for a product without options', () => {
-      const rows = variantPrices({ ...product, colors: [], configs: [] }, null);
+      const rows = variantPrices(
+        { ...product, colors: [], configs: [] },
+        null,
+        RATE,
+      );
       expect(rows).toEqual([
         {
           color: null,

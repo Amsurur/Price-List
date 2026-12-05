@@ -10,6 +10,9 @@ import {
   uploadProductImage,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { formatRate, formatUsd, previewSomoni } from "@/lib/usd";
+import { useShopSettings } from "@/lib/use-shop-settings";
+import { UsdInput } from "./usd-input";
 import type { Product, ProductColor, ProductConfig, ProductInput, ProductSpec } from "@/lib/types";
 import { ColorsField, ConfigsField, SpecsField } from "./product-options-fields";
 import { ProductCard } from "@/components/store/product-card";
@@ -39,7 +42,10 @@ export function ProductForm({ product }: { product?: Product }) {
   const [configs, setConfigs] = useState<ProductConfig[]>(product?.configs ?? []);
   const [specs, setSpecs] = useState<ProductSpec[]>(product?.specs ?? []);
   const [tags, setTags] = useState((product?.tags ?? []).join(", "));
-  const [price, setPrice] = useState(String(product?.price ?? ""));
+  const [priceCents, setPriceCents] = useState<number | null>(product?.priceUsdCents ?? null);
+  const shop = useShopSettings();
+  // Until settings load, preview at the default rate; the API prices for real.
+  const rate = shop?.usdRateX100 ?? 1000;
   const [stock, setStock] = useState(String(product?.stock ?? 0));
   const [salePercent, setSalePercent] = useState(String(product?.salePercent ?? 0));
   const [audience, setAudience] = useState((product?.audience ?? []).join(", "));
@@ -87,8 +93,11 @@ export function ProductForm({ product }: { product?: Product }) {
   // A display-only stand-in for the storefront card, rebuilt as the owner
   // types. Prices use the same preview maths as the hint above; the API
   // prices the real thing.
-  const basePrice = Number(price) || 0;
-  const listPrice = basePrice + (colors[0]?.extraPrice ?? 0) + (configs[0]?.extraPrice ?? 0);
+  const baseCents = priceCents ?? 0;
+  const listPrice = previewSomoni(
+    baseCents + (colors[0]?.extraPrice ?? 0) + (configs[0]?.extraPrice ?? 0),
+    rate,
+  );
   const previewMember = previewMemberPrice(listPrice, Number(salePercent) || 0);
   const stockCount = Number(stock) || 0;
   const previewProduct: Product = {
@@ -98,15 +107,15 @@ export function ProductForm({ product }: { product?: Product }) {
     category: category.trim() || null,
     brand: brand.trim() || null,
     tags: [],
-    price: basePrice,
+    priceUsdCents: baseCents,
     salePercent: Number(salePercent) || 0,
     audience: [],
     stock: stockCount,
     images: colors[0]?.images.length ? colors[0].images : images,
     active,
     sortOrder: 0,
-    colors,
-    configs,
+    colors: colors.map((c) => ({ ...c, extraSomoni: previewSomoni(c.extraPrice, rate) })),
+    configs: configs.map((c) => ({ ...c, extraSomoni: previewSomoni(c.extraPrice, rate) })),
     specs,
     createdAt: "",
     updatedAt: "",
@@ -126,8 +135,15 @@ export function ProductForm({ product }: { product?: Product }) {
       name: name.trim(),
       category: category.trim() || undefined,
       brand: brand.trim() || undefined,
-      colors: colors.map((c) => ({ ...c, name: c.name.trim() })),
-      configs: configs.map((c) => ({ ...c, label: c.label.trim() })),
+      // Only the stored fields: the API's computed extraSomoni must not go back.
+      colors: colors.map((c) => ({
+        name: c.name.trim(),
+        hex: c.hex,
+        extraPrice: c.extraPrice,
+        images: c.images,
+        ...(c.stock !== undefined ? { stock: c.stock } : {}),
+      })),
+      configs: configs.map((c) => ({ label: c.label.trim(), extraPrice: c.extraPrice })),
       specs: specs
         .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
         .filter((s) => s.label && s.value),
@@ -135,7 +151,7 @@ export function ProductForm({ product }: { product?: Product }) {
         .split(",")
         .map((t) => t.trim().toLowerCase())
         .filter(Boolean),
-      price: Number(price),
+      priceUsdCents: priceCents ?? 0,
       salePercent: Number(salePercent) || 0,
       audience: audience
         .split(",")
@@ -230,18 +246,22 @@ export function ProductForm({ product }: { product?: Product }) {
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <label htmlFor="price" className={labelClass}>
-              Обычная цена
+              Обычная цена, $
             </label>
-            <input
-              id="price"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              className={`mt-1 tabular ${inputClass}`}
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              required
-            />
+            <div className="mt-1">
+              <UsdInput
+                id="price"
+                cents={priceCents}
+                onChange={setPriceCents}
+                className={`tabular ${inputClass}`}
+                required
+              />
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {priceCents
+                ? `${formatUsd(priceCents)} × курс ${formatRate(rate)} = ${formatMoney(previewSomoni(priceCents, rate))}`
+                : "Цена в долларах, можно с центами: 389.99"}
+            </p>
           </div>
           <div>
             <label htmlFor="sale" className={labelClass}>
@@ -258,8 +278,8 @@ export function ProductForm({ product }: { product?: Product }) {
               onChange={(e) => setSalePercent(e.target.value)}
             />
             <p className="mt-1 text-xs text-muted">
-              {(Number(salePercent) || 0) > 0 && Number(price) > 0
-                ? `Все увидят: ${formatMoney(previewMemberPrice(Number(price), Number(salePercent)))} вместо ${formatMoney(Number(price))}.`
+              {(Number(salePercent) || 0) > 0 && baseCents > 0
+                ? `Все увидят: ${formatMoney(previewMemberPrice(previewSomoni(baseCents, rate), Number(salePercent)))} вместо ${formatMoney(previewSomoni(baseCents, rate))}.`
                 : "0 — без скидки, цена обычная."}{" "}
               Студенты с кодом получат скидку из Настроек, если она больше.
             </p>
