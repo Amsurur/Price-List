@@ -2,6 +2,12 @@
 // the web app only reads/writes through it.
 import type {
   AnalyticsSummary,
+  InventoryItem,
+  MoneySummary,
+  Sale,
+  SaleInput,
+  StockBatchInput,
+  StockBatchUpdate,
   BatchStudentCodeInput,
   BulkCreateResult,
   Product,
@@ -259,4 +265,75 @@ export function updateSettings(input: ShopSettingsInput): Promise<ShopSettings> 
 
 export function getTelegramStatus(): Promise<TelegramStatus> {
   return request<TelegramStatus>("/settings/telegram-status");
+}
+
+// ---- Own stock: batches, markup ladder, sales, money (admin only) ----
+
+export function listInventory(): Promise<InventoryItem[]> {
+  return request<InventoryItem[]>(`/inventory`);
+}
+
+export function getInventoryItem(productId: string): Promise<InventoryItem> {
+  return request<InventoryItem>(`/inventory/products/${productId}`);
+}
+
+export function addStockBatch(
+  productId: string,
+  input: StockBatchInput,
+): Promise<InventoryItem> {
+  return request<InventoryItem>(`/inventory/products/${productId}/batches`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateStockBatch(
+  batchId: string,
+  input: StockBatchUpdate,
+): Promise<InventoryItem> {
+  return request<InventoryItem>(`/inventory/batches/${batchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteStockBatch(batchId: string): Promise<InventoryItem> {
+  return request<InventoryItem>(`/inventory/batches/${batchId}`, {
+    method: "DELETE",
+  });
+}
+
+export function applySuggestedPrice(productId: string): Promise<InventoryItem> {
+  return request<InventoryItem>(
+    `/inventory/products/${productId}/apply-suggested`,
+    { method: "POST" },
+  );
+}
+
+export function recordSale(productId: string, input: SaleInput): Promise<Sale[]> {
+  return request<Sale[]>(`/inventory/products/${productId}/sell`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function listSales(month?: string): Promise<Sale[]> {
+  return request<Sale[]>(`/inventory/sales${month ? `?month=${month}` : ""}`);
+}
+
+export function deleteSale(saleId: string): Promise<void> {
+  return request<void>(`/inventory/sales/${saleId}`, { method: "DELETE" });
+}
+
+export function getMoneySummary(month?: string): Promise<MoneySummary> {
+  return request<MoneySummary>(
+    `/inventory/summary${month ? `?month=${month}` : ""}`,
+  );
+}
+
+export function setCash(cashUsdCents: number): Promise<MoneySummary> {
+  return request<MoneySummary>(`/inventory/cash`, {
+    method: "PATCH",
+    body: JSON.stringify({ cashUsdCents }),
+  });
 }

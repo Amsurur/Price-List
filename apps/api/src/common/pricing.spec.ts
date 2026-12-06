@@ -4,6 +4,7 @@ import {
   memberPrice,
   optionsUsdCents,
   toSomoni,
+  toUsdCents,
   saving,
   variantPrices,
   stockLabel,
@@ -89,6 +90,15 @@ describe('pricing', () => {
     it('shows no badge when there is plenty', () => {
       expect(stockLabel(4)).toBeNull();
       expect(stockLabel(50)).toBeNull();
+    });
+  });
+
+  describe('toUsdCents', () => {
+    it('turns somoni back into dollar cents at the rate', () => {
+      // 3300 c at 10.00 → $330
+      expect(toUsdCents(3300, 1000)).toBe(33000);
+      // 3783 c at 9.70 → 38999.97 → 39000 cents (round trip of toSomoni)
+      expect(toUsdCents(3783, 970)).toBe(39000);
     });
   });
 

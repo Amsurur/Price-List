@@ -7,6 +7,7 @@ import { formatRate } from "@/lib/usd";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 import { CloseIcon } from "@/components/ui/icons";
 import { shortWhen } from "./reservation-status";
+import { ReservationSale } from "./reservation-sale";
 
 const NEXT: Partial<Record<ReservationStatus, { status: ReservationStatus; label: string; className: string }>> = {
   new: { status: "contacted", label: "Связались", className: "bg-brand text-white hover:bg-brand-strong" },
@@ -90,6 +91,8 @@ export function ReservationCard({
           {error}
         </p>
       )}
+
+      <ReservationSale reservation={reservation} onChanged={onChanged} />
 
       {next && (
         <div className="flex gap-1.5">

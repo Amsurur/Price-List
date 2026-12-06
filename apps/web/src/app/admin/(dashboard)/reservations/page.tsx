@@ -88,7 +88,7 @@ export default function ReservationsPage() {
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-ink">Брони</h1>
           <p className="mt-1 text-sm text-muted">
-            Проведите бронь до «Выдано» — это и есть продажа.
+            Проведите бронь до «Выдано». У своего товара после этого запишите продажу — так спишется склад.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

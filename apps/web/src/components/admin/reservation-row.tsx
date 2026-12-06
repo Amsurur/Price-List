@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format";
 import { formatRate } from "@/lib/usd";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 import { STATUS_LABEL, STATUS_STYLE } from "./reservation-status";
+import { ReservationSale } from "./reservation-sale";
 
 export function ReservationRow({
   reservation,
@@ -68,6 +69,8 @@ export function ReservationRow({
       >
         {STATUS_LABEL[reservation.status]}
       </span>
+
+      <ReservationSale reservation={reservation} onChanged={onChanged} compact />
 
       {!terminal && (
         <div className="flex items-center gap-2">

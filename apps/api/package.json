@@ -17,6 +17,7 @@
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts",
     "migration:show": "typeorm-ts-node-commonjs migration:show -d src/data-source.ts",
+    "db:import-stock": "ts-node -r tsconfig-paths/register src/scripts/import-stock.ts",
     "db:backfill-images": "ts-node -r tsconfig-paths/register src/scripts/backfill-product-images.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",

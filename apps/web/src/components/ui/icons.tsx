@@ -121,6 +121,13 @@ export const BoxIcon = (p: IconProps) => (
     <path d="M3 7.5 12 12l9-4.5M12 12v9" />
   </Svg>
 );
+export const WalletIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+    <rect x="4" y="8" width="16" height="11" rx="2.5" />
+    <path d="M16 13.5h.01" />
+  </Svg>
+);
 export const GridIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3" y="3" width="7" height="7" rx="1.5" />

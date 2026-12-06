@@ -30,6 +30,11 @@ export interface ProductSpec {
   value: string;
 }
 
+// "own": bought in and kept in stock — tracked in batches with a markup
+// ladder, no per-product sale. "market": ordered on demand, priced by hand.
+export type ProductKind = 'own' | 'market';
+export const PRODUCT_KINDS: ProductKind[] = ['own', 'market'];
+
 // Catalogue item. Prices are US dollars stored as integer cents and shown in
 // somoni at the rate from Настройки; sale_percent is a percent 0–90.
 // See documents/03-data-model.md.
@@ -70,8 +75,21 @@ export class Product {
   @Column('text', { array: true, default: () => "'{}'" })
   audience: string[];
 
+  // For "own" products this is kept equal to the batches' qty_left total.
   @Column('integer', { default: 0 })
   stock: number;
+
+  @Column('text', { default: 'market' })
+  kind: ProductKind;
+
+  // Markup ladder for new batches of an "own" product: % per month, in order
+  // (documents/13-inventory-markup.md).
+  @Column('integer', {
+    name: 'markup_steps',
+    array: true,
+    default: () => "'{50,30,20,10}'",
+  })
+  markupSteps: number[];
 
   @Column('text', { name: 'image_url', nullable: true })
   imageUrl: string | null;

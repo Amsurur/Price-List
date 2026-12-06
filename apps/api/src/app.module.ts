@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
+import { InventoryModule } from './inventory/inventory.module';
 import { ProductsModule } from './products/products.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { SettingsModule } from './settings/settings.module';
@@ -58,6 +59,7 @@ import { StudentCodesModule } from './student-codes/student-codes.module';
       },
     }),
     AuthModule,
+    InventoryModule,
     HealthModule,
     ProductsModule,
     StudentCodesModule,

@@ -8,6 +8,10 @@ import { Repository } from 'typeorm';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 import { StudentCode } from '../entities/student-code.entity';
 import { variantPrice } from '../common/pricing';
+import {
+  InventoryService,
+  ReservationSale,
+} from '../inventory/inventory.service';
 import { ProductsService } from '../products/products.service';
 import { StudentCodesService } from '../student-codes/student-codes.service';
 import { TelegramService } from '../telegram/telegram.service';
@@ -19,8 +23,12 @@ import { CreateReservationDto } from './dto/create-reservation.dto';
 import { UpdateReservationStatusDto } from './dto/update-reservation-status.dto';
 
 // The human-readable code string, joined in for display — never the FK alone.
+// For a picked-up reservation of an "own" product, also whether its sale was
+// recorded yet and what to pre-fill (see InventoryService.reservationSales).
 export interface ReservationView extends Reservation {
   code: string;
+  saleRecorded: boolean;
+  saleDraft: ReservationSale['saleDraft'];
 }
 
 export interface FindReservationsQuery {
@@ -50,6 +58,7 @@ export class ReservationsService {
     private readonly studentCodes: StudentCodesService,
     private readonly products: ProductsService,
     private readonly telegram: TelegramService,
+    private readonly inventory: InventoryService,
   ) {}
 
   private codeLabel(
@@ -61,10 +70,8 @@ export class ReservationsService {
   }
 
   private async toView(reservation: Reservation): Promise<ReservationView> {
-    const codes = await this.studentCodes.findCodeStrings(
-      reservation.codeId ? [reservation.codeId] : [],
-    );
-    return { ...reservation, code: this.codeLabel(reservation.codeId, codes) };
+    const [view] = await this.toViews([reservation]);
+    return view;
   }
 
   private async toViews(
@@ -77,10 +84,15 @@ export class ReservationsService {
           .filter((id): id is string => id != null),
       ),
     ];
-    const codes = await this.studentCodes.findCodeStrings(ids);
+    const [codes, sales] = await Promise.all([
+      this.studentCodes.findCodeStrings(ids),
+      this.inventory.reservationSales(reservations),
+    ]);
     return reservations.map((r) => ({
       ...r,
       code: this.codeLabel(r.codeId, codes),
+      saleRecorded: sales.get(r.id)?.saleRecorded ?? false,
+      saleDraft: sales.get(r.id)?.saleDraft ?? null,
     }));
   }
 

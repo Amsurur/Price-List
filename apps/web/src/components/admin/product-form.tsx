@@ -1,19 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   createProduct,
+  getInventoryItem,
   imageSrc,
   updateProduct,
   uploadProductImage,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { formatRate, formatUsd, previewSomoni } from "@/lib/usd";
+import { DEFAULT_MARKUP_STEPS, parseSteps, stepsToText } from "@/lib/markup";
 import { useShopSettings } from "@/lib/use-shop-settings";
 import { UsdInput } from "./usd-input";
-import type { Product, ProductColor, ProductConfig, ProductInput, ProductSpec } from "@/lib/types";
+import type {
+  InventoryItem,
+  Product,
+  ProductColor,
+  ProductConfig,
+  ProductInput,
+  ProductKind,
+  ProductSpec,
+} from "@/lib/types";
+import { StockBatchesField } from "./stock-batches-field";
 import { ColorsField, ConfigsField, SpecsField } from "./product-options-fields";
 import { ProductCard } from "@/components/store/product-card";
 
@@ -52,6 +63,36 @@ export function ProductForm({ product }: { product?: Product }) {
   const [description, setDescription] = useState(product?.description ?? "");
   const [active, setActive] = useState(product?.active ?? true);
   const [images, setImages] = useState<string[]>(product?.images ?? []);
+  const [kind, setKind] = useState<ProductKind>(product?.kind ?? "market");
+  const own = kind === "own";
+  // Batches + ladder live on /inventory (they never go out publicly). Null
+  // until loaded, or for a product that isn't saved yet.
+  const [inventory, setInventory] = useState<InventoryItem | null>(null);
+  const [inventoryError, setInventoryError] = useState<string | null>(null);
+  const [stepsText, setStepsText] = useState(stepsToText(DEFAULT_MARKUP_STEPS));
+  const productId = product?.id;
+  useEffect(() => {
+    if (!productId) return;
+    let cancelled = false;
+    getInventoryItem(productId)
+      .then((item) => {
+        if (cancelled) return;
+        setInventory(item);
+        setStepsText(stepsToText(item.markupSteps));
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setInventoryError(err instanceof Error ? err.message : "Не удалось загрузить партии");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
+  const steps = parseSteps(stepsText);
+  // Batches can be added once the product is saved as "own".
+  const savedAsOwn = product?.kind === "own";
+  const suggestion = own ? inventory?.current ?? null : null;
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -98,17 +139,20 @@ export function ProductForm({ product }: { product?: Product }) {
     baseCents + (colors[0]?.extraPrice ?? 0) + (configs[0]?.extraPrice ?? 0),
     rate,
   );
-  const previewMember = previewMemberPrice(listPrice, Number(salePercent) || 0);
-  const stockCount = Number(stock) || 0;
+  const effectiveSale = own ? 0 : Number(salePercent) || 0;
+  const previewMember = previewMemberPrice(listPrice, effectiveSale);
+  // An own product's stock is whatever its batches have left.
+  const stockCount = own ? (savedAsOwn ? inventory?.stock ?? product?.stock ?? 0 : 0) : Number(stock) || 0;
   const previewProduct: Product = {
     id: product?.id ?? "preview",
+    kind,
     name: name.trim() || "Название товара",
     description: description || null,
     category: category.trim() || null,
     brand: brand.trim() || null,
     tags: [],
     priceUsdCents: baseCents,
-    salePercent: Number(salePercent) || 0,
+    salePercent: effectiveSale,
     audience: [],
     stock: stockCount,
     images: colors[0]?.images.length ? colors[0].images : images,
@@ -130,6 +174,10 @@ export function ProductForm({ product }: { product?: Product }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (own && !steps) {
+      setError("Наценка по месяцам — числа через запятую, например: 50, 30, 20, 10.");
+      return;
+    }
     setSaving(true);
     const input: ProductInput = {
       name: name.trim(),
@@ -152,23 +200,31 @@ export function ProductForm({ product }: { product?: Product }) {
         .map((t) => t.trim().toLowerCase())
         .filter(Boolean),
       priceUsdCents: priceCents ?? 0,
-      salePercent: Number(salePercent) || 0,
+      kind,
+      // An own product has no sale and its stock comes from batches — the
+      // API enforces both; these just keep the request honest.
+      salePercent: own ? 0 : Number(salePercent) || 0,
+      ...(own && steps ? { markupSteps: steps } : {}),
       audience: audience
         .split(",")
         .map((a) => a.trim())
         .filter(Boolean),
-      stock: Number(stock),
+      ...(own ? {} : { stock: Number(stock) }),
       description: description.trim() || undefined,
       active,
       images,
     };
     try {
-      if (product) {
-        await updateProduct(product.id, input);
+      const saved = product
+        ? await updateProduct(product.id, input)
+        : await createProduct(input);
+      // Just became "own": stay on the product so the first delivery can be
+      // added right away.
+      if (own && !savedAsOwn) {
+        router.push(`/admin/products/${saved.id}/edit#batches`);
       } else {
-        await createProduct(input);
+        router.push("/admin/products");
       }
-      router.push("/admin/products");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось сохранить товар");
@@ -202,6 +258,15 @@ export function ProductForm({ product }: { product?: Product }) {
             maxLength={200}
           />
         </div>
+
+        <ProductKindField kind={kind} onChange={setKind} />
+        {own && product && !savedAsOwn && product.stock > 0 && (
+          <p className="rounded-[10px] border border-warn/40 bg-warn-tint px-3 py-2 text-sm text-ink">
+            Сейчас остаток {product.stock} шт. У своего товара остаток
+            считается по партиям: после сохранения он станет 0, пока вы не
+            добавите поступление.
+          </p>
+        )}
 
         <div className="grid gap-5 sm:grid-cols-3">
           <div>
@@ -246,7 +311,7 @@ export function ProductForm({ product }: { product?: Product }) {
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <label htmlFor="price" className={labelClass}>
-              Обычная цена, $
+              {own ? "Цена на витрине, $" : "Обычная цена, $"}
             </label>
             <div className="mt-1">
               <UsdInput
@@ -262,7 +327,34 @@ export function ProductForm({ product }: { product?: Product }) {
                 ? `${formatUsd(priceCents)} × курс ${formatRate(rate)} = ${formatMoney(previewSomoni(priceCents, rate))}`
                 : "Цена в долларах, можно с центами: 389.99"}
             </p>
+            {own && (
+              <SuggestedPriceHint
+                suggestion={suggestion}
+                studentDiscount={shop?.studentDiscount ?? null}
+                priceCents={priceCents}
+                onUse={setPriceCents}
+              />
+            )}
           </div>
+          {own ? (
+          <div>
+            <label htmlFor="steps" className={labelClass}>
+              Наценка по месяцам, %
+            </label>
+            <input
+              id="steps"
+              className={`mt-1 tabular ${inputClass} ${steps ? "" : "border-danger"}`}
+              aria-invalid={!steps || undefined}
+              value={stepsText}
+              onChange={(e) => setStepsText(e.target.value)}
+              placeholder="50, 30, 20, 10"
+            />
+            <p className="mt-1 text-xs text-muted">
+              Каждый месяц после поступления — следующая ступень. Для новых
+              партий, у партии можно поменять. Покупатели наценку не видят.
+            </p>
+          </div>
+          ) : (
           <div>
             <label htmlFor="sale" className={labelClass}>
               Скидка для всех, %
@@ -284,21 +376,57 @@ export function ProductForm({ product }: { product?: Product }) {
               Студенты с кодом получат скидку из Настроек, если она больше.
             </p>
           </div>
+          )}
           <div>
             <label htmlFor="stock" className={labelClass}>
               Остаток
             </label>
-            <input
-              id="stock"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              className={`mt-1 tabular ${inputClass}`}
-              value={stock}
-              onChange={(e) => setStock(e.target.value)}
-            />
+            {own ? (
+              <>
+                <p id="stock" className={`mt-1 tabular ${inputClass} bg-sunken text-ink-soft`}>
+                  {stockCount} шт.
+                </p>
+                <p className="mt-1 text-xs text-muted">Считается по партиям.</p>
+              </>
+            ) : (
+              <input
+                id="stock"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                className={`mt-1 tabular ${inputClass}`}
+                value={stock}
+                onChange={(e) => setStock(e.target.value)}
+              />
+            )}
           </div>
         </div>
+
+        {own &&
+          (savedAsOwn && product ? (
+            inventory ? (
+              <StockBatchesField
+                productId={product.id}
+                item={inventory}
+                defaultSteps={steps ?? inventory.markupSteps}
+                onChange={setInventory}
+              />
+            ) : (
+              <p
+                role={inventoryError ? "alert" : "status"}
+                className={`rounded-2xl border px-4 py-4 text-sm ${
+                  inventoryError ? "border-danger/30 bg-danger/5 text-danger" : "border-line bg-surface text-muted"
+                }`}
+              >
+                {inventoryError ?? "Загрузка партий…"}
+              </p>
+            )
+          ) : (
+            <p className="rounded-2xl border border-dashed border-line bg-surface px-4 py-4 text-sm text-muted">
+              Сохраните товар — сразу откроется блок «Партии», где можно
+              добавить поступление с закупочной ценой.
+            </p>
+          ))}
 
         <div>
           <span className={labelClass}>Фото</span>
@@ -457,5 +585,104 @@ export function ProductForm({ product }: { product?: Product }) {
         )}
       </div>
     </form>
+  );
+}
+
+// "Свой" vs "С рынка". Two big radio cards so the difference is obvious.
+function ProductKindField({
+  kind,
+  onChange,
+}: {
+  kind: ProductKind;
+  onChange: (kind: ProductKind) => void;
+}) {
+  const options: { value: ProductKind; title: string; hint: string }[] = [
+    {
+      value: "own",
+      title: "Свой товар",
+      hint: "Закупили и держим на складе: партии, закупка, наценка по месяцам.",
+    },
+    {
+      value: "market",
+      title: "С рынка",
+      hint: "Привозим под заказ. Цена и остаток — вручную, как раньше.",
+    },
+  ];
+  return (
+    <fieldset>
+      <legend className={labelClass}>Тип товара</legend>
+      <div className="mt-1 grid gap-2 sm:grid-cols-2">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
+              kind === o.value ? "border-brand bg-brand-tint/50" : "border-line bg-surface hover:bg-bg"
+            }`}
+          >
+            <input
+              type="radio"
+              name="kind"
+              value={o.value}
+              checked={kind === o.value}
+              onChange={() => onChange(o.value)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-ink">{o.title}</span>
+              <span className="block text-xs text-muted">{o.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+// The current batch's suggested storefront price (computed by the API) with
+// a button to put it in the price field. Saved with the form.
+function SuggestedPriceHint({
+  suggestion,
+  studentDiscount,
+  priceCents,
+  onUse,
+}: {
+  suggestion: InventoryItem["current"];
+  studentDiscount: number | null;
+  priceCents: number | null;
+  onUse: (cents: number) => void;
+}) {
+  if (!suggestion) {
+    return (
+      <p className="mt-2 text-xs text-muted">
+        Подсказка цены появится, когда на складе будет партия.
+      </p>
+    );
+  }
+  const same = priceCents === suggestion.suggestedUsdCents;
+  const above = priceCents !== null && priceCents > suggestion.suggestedUsdCents;
+  return (
+    <div
+      className={`mt-2 rounded-[10px] border px-3 py-2 text-sm ${
+        above ? "border-warn/40 bg-warn-tint" : "border-line bg-brand-tint/40"
+      }`}
+    >
+      <p className="text-ink">
+        Предложено <strong className="tabular">{formatUsd(suggestion.suggestedUsdCents)}</strong>
+        {above && " — пора снизить"}
+      </p>
+      <p className="mt-0.5 text-xs text-muted">
+        закупка {formatUsd(suggestion.costUsdCents)} · ступень +{suggestion.step.percent}%
+        {studentDiscount !== null && ` · запас под студ. скидку +${studentDiscount}%`}
+      </p>
+      {!same && (
+        <button
+          type="button"
+          onClick={() => onUse(suggestion.suggestedUsdCents)}
+          className="mt-2 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white hover:bg-brand-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Подставить
+        </button>
+      )}
+    </div>
   );
 }

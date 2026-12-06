@@ -44,8 +44,13 @@ export interface Selection {
   price: VariantPrice;
 }
 
+// "own": bought in and kept in stock — batches, markup ladder, no sale.
+// "market": ordered on demand, priced by hand.
+export type ProductKind = "own" | "market";
+
 export interface Product {
   id: string;
+  kind: ProductKind;
   name: string;
   description: string | null;
   category: string | null;
@@ -92,6 +97,9 @@ export interface ProductInput {
   salePercent?: number;
   audience?: string[];
   stock?: number;
+  kind?: ProductKind;
+  // Markup ladder for new batches, % per month, e.g. [50, 30, 20, 10].
+  markupSteps?: number[];
   images?: string[];
   active?: boolean;
   colors?: ProductColor[];
@@ -165,6 +173,10 @@ export interface Reservation {
   note: string | null;
   createdAt: string;
   updatedAt: string;
+  // Picked-up reservations of an "own" product: was the sale recorded, and if
+  // not, what to pre-fill (quantity and the quoted price in US cents).
+  saleRecorded: boolean;
+  saleDraft: { qty: number; unitPriceUsdCents: number } | null;
 }
 
 // Fields the storefront's Reserve form sends when creating a reservation.
@@ -210,4 +222,93 @@ export type ShopSettingsInput = Partial<ShopSettings>;
 export interface TelegramStatus {
   configured: boolean;
   chats: number;
+}
+
+// ---- Own stock (apps/api/src/inventory) — admin only ----
+
+export interface MarkupStep {
+  index: number;
+  percent: number;
+}
+
+export interface StockBatch {
+  id: string;
+  // 'YYYY-MM-DD'
+  receivedAt: string;
+  qtyIn: number;
+  qtyLeft: number;
+  costUsdCents: number;
+  markupSteps: number[];
+  step: MarkupStep;
+  // Day the next (lower) step starts; null on the last step.
+  nextDeadline: string | null;
+  // Cost × (1 + step) × (1 + student discount), computed by the API.
+  suggestedUsdCents: number;
+  hasSales: boolean;
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category: string | null;
+  image: string | null;
+  active: boolean;
+  kind: ProductKind;
+  markupSteps: number[];
+  priceUsdCents: number;
+  stock: number;
+  // Oldest first.
+  batches: StockBatch[];
+  // The oldest batch still in stock; drives the suggested price.
+  current: StockBatch | null;
+  needsDrop: boolean;
+  stockValueUsdCents: number;
+}
+
+export interface StockBatchInput {
+  receivedAt: string;
+  qty: number;
+  costUsdCents: number;
+  markupSteps?: number[];
+}
+
+export interface StockBatchUpdate {
+  receivedAt?: string;
+  qtyIn?: number;
+  costUsdCents?: number;
+  markupSteps?: number[];
+}
+
+export interface SaleInput {
+  qty: number;
+  unitPriceUsdCents: number;
+  soldAt?: string;
+  note?: string;
+  reservationId?: string;
+}
+
+export interface Sale {
+  id: string;
+  productId: string | null;
+  batchId: string | null;
+  reservationId: string | null;
+  productName: string;
+  qty: number;
+  unitPriceUsdCents: number;
+  costUsdCents: number;
+  soldAt: string;
+  note: string | null;
+  createdAt: string;
+  profitUsdCents: number;
+}
+
+export interface MoneySummary {
+  month: string;
+  stockValueUsdCents: number;
+  cashUsdCents: number;
+  capitalUsdCents: number;
+  revenueUsdCents: number;
+  costUsdCents: number;
+  profitUsdCents: number;
+  unitsSold: number;
 }

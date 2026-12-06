@@ -27,6 +27,13 @@ export class SettingsService {
     );
   }
 
+  // Cash on hand is set from the money page, not the public settings form.
+  async setCash(cashUsdCents: number): Promise<ShopSettings> {
+    const current = await this.get();
+    current.cashUsdCents = cashUsdCents;
+    return this.settings.save(current);
+  }
+
   async update(dto: UpdateSettingsDto): Promise<ShopSettings> {
     const current = await this.get();
     Object.assign(current, dto);

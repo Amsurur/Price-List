@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BoxIcon,
   ChartIcon,
   ClipboardIcon,
   HomeIcon,
@@ -11,11 +12,14 @@ import {
   SettingsIcon,
   TagIcon,
   UploadIcon,
+  WalletIcon,
 } from "@/components/ui/icons";
 
 const ITEMS = [
   { href: "/admin", label: "Обзор", Icon: HomeIcon, exact: true },
   { href: "/admin/products", label: "Товары", Icon: LaptopIcon, exact: true },
+  { href: "/admin/stock", label: "Склад", Icon: BoxIcon },
+  { href: "/admin/money", label: "Деньги", Icon: WalletIcon },
   { href: "/admin/reservations", label: "Брони", Icon: ClipboardIcon },
   { href: "/admin/codes", label: "Коды студентов", Icon: KeyIcon },
   { href: "/admin/discounts", label: "Скидки", Icon: TagIcon },

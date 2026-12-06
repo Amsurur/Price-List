@@ -1,6 +1,11 @@
 import { Transform, Type } from 'class-transformer';
+import { PRODUCT_KINDS } from '../../entities/product.entity';
+import type { ProductKind } from '../../entities/product.entity';
+import { MARKUP_STEP_MAX } from '../../common/markup';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  IsIn,
   IsArray,
   IsBoolean,
   IsInt,
@@ -102,6 +107,21 @@ export class CreateProductDto {
   @IsInt()
   @Min(0)
   stock?: number;
+
+  // "own" (kept in stock, batches + markup ladder) or "market" (on order).
+  @IsOptional()
+  @IsIn(PRODUCT_KINDS)
+  kind?: ProductKind;
+
+  // Markup ladder for new batches: % per month, e.g. [50, 30, 20, 10].
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(12)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(MARKUP_STEP_MAX, { each: true })
+  markupSteps?: number[];
 
   // The product's one discount, for everyone (0–90).
   @IsOptional()

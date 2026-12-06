@@ -33,7 +33,9 @@ const IMAGE_URL_ID = /\/products\/images\/([0-9a-f-]{36})$/i;
 
 // What the API returns: the stored product plus the computed pricing/stock
 // fields, so the web never re-implements the discount maths.
-export interface ProductView extends Product {
+// The markup ladder is the shop's internal pricing policy, so it never goes
+// out on the public product endpoints (admin reads it from /inventory).
+export interface ProductView extends Omit<Product, 'markupSteps'> {
   // Each option's extra converted to somoni, for the storefront's "+120c".
   colors: (ProductColor & { extraSomoni: number })[];
   configs: (ProductConfig & { extraSomoni: number })[];
@@ -112,8 +114,10 @@ export class ProductsService {
   ): ProductView {
     const variants = variantPrices(product, code, rateX100);
     const fallback = variantPrice(product, null, null, code, rateX100);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { markupSteps, ...publicFields } = product;
     return {
-      ...product,
+      ...publicFields,
       colors: product.colors.map((c) => ({
         ...c,
         extraSomoni: toSomoni(c.extraPrice, rateX100),
@@ -195,9 +199,26 @@ export class ProductsService {
     return this.toView(product, await this.rateX100());
   }
 
+  // An "own" product has no per-product sale (only the student discount) and
+  // its stock is the total left in its batches — never typed in by hand.
+  private async applyOwnRules(product: Product): Promise<void> {
+    if (product.kind !== 'own') return;
+    product.salePercent = 0;
+    product.stock = product.id ? await this.batchStock(product.id) : 0;
+  }
+
+  private async batchStock(productId: string): Promise<number> {
+    const rows = await this.dataSource.query<{ n: string }[]>(
+      `SELECT COALESCE(SUM(qty_left), 0) AS n FROM stock_batches WHERE product_id = $1`,
+      [productId],
+    );
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async create(dto: CreateProductDto): Promise<ProductView> {
     const sortOrder = await this.nextSortOrder();
     const product = this.products.create({ ...dto, sortOrder });
+    await this.applyOwnRules(product);
     const saved = await this.products.save(product);
     return this.toView(saved, await this.rateX100());
   }
@@ -280,6 +301,7 @@ export class ProductsService {
     }
     const beforeIds = this.imageIdsOf(product);
     Object.assign(product, dto);
+    await this.applyOwnRules(product);
     const saved = await this.products.save(product);
     const afterIds = new Set(this.imageIdsOf(saved));
     const removedIds = beforeIds.filter((imageId) => !afterIds.has(imageId));
@@ -301,9 +323,11 @@ export class ProductsService {
     }
   }
 
-  // Atomic, floor-at-0 decrement — the only place stock ever moves (on a
-  // reservation's contacted → completed transition). A single UPDATE avoids
-  // a read-then-write race between two reservations completing close together.
+  // Atomic, floor-at-0 decrement on a reservation's contacted → completed
+  // transition. A single UPDATE avoids a read-then-write race between two
+  // reservations completing close together. "Own" products are skipped: their
+  // stock moves only when a sale is recorded against their batches
+  // (inventory module). Colour stock still moves here for both kinds.
   async decrementStock(
     id: string,
     qty: number,
@@ -315,6 +339,7 @@ export class ProductsService {
       .update(Product)
       .set({ stock: () => 'GREATEST(stock - :qty, 0)' })
       .where('id = :id', { id })
+      .andWhere("kind <> 'own'")
       .setParameter('qty', qty)
       .execute();
   }

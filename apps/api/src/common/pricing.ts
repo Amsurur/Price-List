@@ -63,6 +63,12 @@ export function toSomoni(usdCents: number, rateX100: number): number {
   return Math.round((usdCents * rateX100) / 10000);
 }
 
+// Whole somoni → US cents at the given rate (the inverse of toSomoni), e.g.
+// to turn a reservation's somoni snapshot into a dollar sale price.
+export function toUsdCents(somoni: number, rateX100: number): number {
+  return Math.round((somoni * 10000) / rateX100);
+}
+
 // A product with options: the chosen colour and configuration each add their
 // extraPrice (USD cents) to the base price; the total is converted to somoni
 // once, then the discount applies.

@@ -7,6 +7,8 @@ import { StudentCode } from './entities/student-code.entity';
 import { Reservation } from './entities/reservation.entity';
 import { PageView } from './entities/page-view.entity';
 import { ShopSettings } from './entities/shop-settings.entity';
+import { StockBatch } from './entities/stock-batch.entity';
+import { Sale } from './entities/sale.entity';
 
 // Load the repo-root .env so the standalone seed script uses the same DB as the app.
 config({ path: join(process.cwd(), '../../.env') });
@@ -35,6 +37,8 @@ export const dataSource = new DataSource({
     Reservation,
     PageView,
     ShopSettings,
+    StockBatch,
+    Sale,
   ],
   migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
   // Follows the same switch as the app, so the seed script can still create

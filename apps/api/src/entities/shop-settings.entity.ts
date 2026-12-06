@@ -37,6 +37,11 @@ export class ShopSettings {
   @Column('integer', { name: 'usd_rate_x100', default: 1000 })
   usdRateX100: number;
 
+  // Cash on hand, US cents. Typed in by the owner; shown next to the money
+  // tied up in stock.
+  @Column('integer', { name: 'cash_usd_cents', default: 0 })
+  cashUsdCents: number;
+
   // Optional link to the shop on a map (2GIS, Google Maps…).
   @Column('text', { name: 'map_url', nullable: true })
   mapUrl: string | null;

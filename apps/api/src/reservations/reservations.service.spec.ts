@@ -39,6 +39,7 @@ describe('ReservationsService', () => {
     rateX100: jest.Mock;
   };
   let telegram: { notify: jest.Mock<Promise<undefined>, [string]> };
+  let inventory: { reservationSales: jest.Mock };
 
   beforeEach(() => {
     reservations = {
@@ -63,11 +64,16 @@ describe('ReservationsService', () => {
       ),
     };
 
+    inventory = {
+      reservationSales: jest.fn(() => Promise.resolve(new Map())),
+    };
+
     service = new ReservationsService(
       reservations as never,
       studentCodes as never,
       products as never,
       telegram as never,
+      inventory as never,
     );
   });
 
