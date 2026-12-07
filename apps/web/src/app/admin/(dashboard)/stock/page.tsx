@@ -8,7 +8,8 @@ import { formatDay } from "@/lib/format";
 import { formatUsd } from "@/lib/usd";
 import type { InventoryItem } from "@/lib/types";
 import { RecordSaleDialog } from "@/components/admin/record-sale-dialog";
-import { BoxIcon } from "@/components/ui/icons";
+import { StockTable } from "@/components/admin/stock-table";
+import { BoxIcon, GridIcon, ListIcon } from "@/components/ui/icons";
 
 type State =
   | { kind: "loading" }
@@ -16,6 +17,17 @@ type State =
   | { kind: "ready"; items: InventoryItem[] };
 
 type Filter = "all" | "drop" | "empty";
+type View = "cards" | "table";
+
+// The chosen view is a per-browser convenience; storage may be unavailable.
+const VIEW_KEY = "admin-stock-view";
+function readView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "cards";
+  } catch {
+    return "cards";
+  }
+}
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "Все" },
@@ -34,6 +46,18 @@ export default function StockPage() {
   const [search, setSearch] = useState("");
   const [selling, setSelling] = useState<InventoryItem | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
+  // Admin pages render only after the client-side session check, so reading
+  // storage here never mismatches a server render.
+  const [view, setViewState] = useState<View>(readView);
+  function setView(next: View) {
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // not saved — fine
+    }
+  }
 
   // Returns the next state rather than setting it, so the effect below can
   // apply it asynchronously.
@@ -79,6 +103,15 @@ export default function StockPage() {
 
   const closeSale = useCallback(() => setSelling(null), []);
 
+  async function dropPrice(item: InventoryItem) {
+    setDropError(null);
+    try {
+      replace(await applySuggestedPrice(item.id));
+    } catch (err) {
+      setDropError(err instanceof Error ? err.message : "Не удалось изменить цену");
+    }
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -88,19 +121,35 @@ export default function StockPage() {
             Свои товары: партии, закупка, наценка по месяцам. Цену снижаете вы — подсказка рядом.
           </p>
         </div>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Товар или категория"
-          aria-label="Поиск по складу"
-          className="h-11 w-full rounded-full border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-brand sm:w-72"
-        />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div role="group" aria-label="Вид" className="flex rounded-full border border-line bg-surface p-1">
+            <ViewButton active={view === "cards"} onClick={() => setView("cards")} label="Карточки">
+              <GridIcon className="h-4 w-4" />
+            </ViewButton>
+            <ViewButton active={view === "table"} onClick={() => setView("table")} label="Таблица">
+              <ListIcon className="h-4 w-4" />
+            </ViewButton>
+          </div>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Товар или категория"
+            aria-label="Поиск по складу"
+            className="h-11 w-full rounded-full border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-brand sm:w-72"
+          />
+        </div>
       </div>
 
       {flash && (
         <p role="status" className="mt-4 rounded-[10px] border border-save/30 bg-save-tint px-3 py-2 text-sm text-save-strong">
           {flash}
+        </p>
+      )}
+
+      {dropError && (
+        <p role="alert" className="mt-4 rounded-[10px] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+          {dropError}
         </p>
       )}
 
@@ -178,7 +227,18 @@ export default function StockPage() {
           </p>
         )}
 
-        {visible.length > 0 && (
+        {visible.length > 0 && view === "table" && (
+          <StockTable
+            items={visible}
+            onDrop={dropPrice}
+            onSell={(item) => {
+              setFlash(null);
+              setSelling(item);
+            }}
+          />
+        )}
+
+        {visible.length > 0 && view === "cards" && (
           <ul className="flex flex-col gap-3">
             {visible.map((item) => (
               <StockRow
@@ -347,5 +407,31 @@ function StockRow({
         </p>
       )}
     </li>
+  );
+}
+
+function ViewButton({
+  active,
+  onClick,
+  label,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors ${focusRing} ${
+        active ? "bg-ink text-surface" : "text-ink-soft hover:text-ink"
+      }`}
+    >
+      {children}
+      {label}
+    </button>
   );
 }

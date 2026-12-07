@@ -79,6 +79,36 @@ export function suggestedPriceUsdCents(
   );
 }
 
+export interface LadderStep {
+  index: number;
+  percent: number;
+  // First day this step applies ('YYYY-MM-DD').
+  startsOn: string;
+  // Storefront price this step suggests (cost × step × student discount).
+  suggestedUsdCents: number;
+}
+
+// Every step of a batch's ladder with its start day and suggested price —
+// the row of the owner's Excel sheet ("Цена 50% … Дедлайн … Цена 30% …").
+export function ladderSteps(
+  batch: LadderBatch & { costUsdCents: number },
+  studentDiscount: number,
+): LadderStep[] {
+  const steps = batch.markupSteps.length
+    ? batch.markupSteps
+    : DEFAULT_MARKUP_STEPS;
+  return steps.map((percent, index) => ({
+    index,
+    percent,
+    startsOn: addMonths(batch.receivedAt, index),
+    suggestedUsdCents: suggestedPriceUsdCents(
+      batch.costUsdCents,
+      percent,
+      studentDiscount,
+    ),
+  }));
+}
+
 // Clean an entered ladder: whole numbers 0–500, junk dropped; empty → default.
 export function normalizeSteps(steps: number[]): number[] {
   const clean = steps

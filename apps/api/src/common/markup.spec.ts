@@ -2,6 +2,7 @@ import {
   addMonths,
   allocateFifo,
   currentStep,
+  ladderSteps,
   nextDeadline,
   normalizeSteps,
   suggestedPriceUsdCents,
@@ -80,6 +81,24 @@ describe('markup', () => {
     it('rounds to whole cents', () => {
       // 333 × 1.5 × 1.1 = 549.45
       expect(suggestedPriceUsdCents(333, 50, 10)).toBe(549);
+    });
+  });
+
+  describe('ladderSteps', () => {
+    it('lists each step with its start day and suggested price', () => {
+      // The Excel row: $215 on 2026-12-01; student discount 0 → Excel prices.
+      expect(
+        ladderSteps({ ...batch, costUsdCents: 21500 }, 0).map((s) => [
+          s.percent,
+          s.startsOn,
+          s.suggestedUsdCents,
+        ]),
+      ).toEqual([
+        [50, '2026-12-01', 32250],
+        [30, '2027-01-01', 27950],
+        [20, '2027-02-01', 25800],
+        [10, '2027-03-01', 23650],
+      ]);
     });
   });
 

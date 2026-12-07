@@ -245,6 +245,16 @@ export interface StockBatch {
   // Cost × (1 + step) × (1 + student discount), computed by the API.
   suggestedUsdCents: number;
   hasSales: boolean;
+  // Every step with its start day and suggested price (the Excel row).
+  ladder: LadderStep[];
+}
+
+export interface LadderStep {
+  index: number;
+  percent: number;
+  // 'YYYY-MM-DD'
+  startsOn: string;
+  suggestedUsdCents: number;
 }
 
 export interface InventoryItem {

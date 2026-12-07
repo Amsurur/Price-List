@@ -9,6 +9,8 @@ import {
   allocateFifo,
   currentStep,
   fifoOrder,
+  ladderSteps,
+  LadderStep,
   nextDeadline,
   normalizeSteps,
   Step,
@@ -38,6 +40,8 @@ export interface BatchView {
   suggestedUsdCents: number;
   // Whether any sale was recorded from this batch (then it can't be deleted).
   hasSales: boolean;
+  // Every step with its start day and suggested price (the Excel row).
+  ladder: LadderStep[];
 }
 
 export interface InventoryItem {
@@ -122,6 +126,7 @@ export class InventoryService {
         studentDiscount,
       ),
       hasSales: withSales.has(batch.id),
+      ladder: ladderSteps(batch, studentDiscount),
     };
   }
 
