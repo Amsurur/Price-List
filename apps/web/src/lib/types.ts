@@ -322,3 +322,27 @@ export interface MoneySummary {
   profitUsdCents: number;
   unitsSold: number;
 }
+
+// One line of a purchase sheet (POST /inventory/receive).
+export interface ReceiveItemInput {
+  name: string;
+  category?: string;
+  brand?: string;
+  description?: string;
+  images?: string[];
+  active?: boolean;
+  // Storefront price for a new product; an existing product keeps its own.
+  priceUsdCents: number;
+  qty: number;
+  costUsdCents: number;
+  receivedAt: string;
+}
+
+export interface ReceiveResult {
+  index: number;
+  // created: new own product with this batch; added: batch added to an
+  // existing own product with the same name.
+  status: "created" | "added" | "error";
+  productId?: string;
+  error?: string;
+}

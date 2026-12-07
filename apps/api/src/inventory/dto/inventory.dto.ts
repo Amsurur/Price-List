@@ -1,7 +1,10 @@
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  ValidateNested,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -111,4 +114,66 @@ export class SalesQueryDto {
   @IsOptional()
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Месяц — в формате ГГГГ-ММ' })
   month?: string;
+}
+
+// One line of a purchase sheet: a delivery of a product by name. An existing
+// "own" product with that name gets a new batch; otherwise a new own product
+// is created with this batch.
+export class ReceiveItemDto {
+  @IsString()
+  @MaxLength(200)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  brand?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  images?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  // Storefront price for a NEW product; an existing product keeps its price.
+  @IsInt()
+  @Min(0)
+  @Max(MAX_CENTS)
+  priceUsdCents: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(MAX_QTY)
+  qty: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(MAX_CENTS)
+  costUsdCents: number;
+
+  @Matches(DAY, { message: DAY_MESSAGE })
+  @IsISO8601({ strict: true }, { message: DAY_MESSAGE })
+  receivedAt: string;
+}
+
+export class ReceiveDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => ReceiveItemDto)
+  items: ReceiveItemDto[];
 }

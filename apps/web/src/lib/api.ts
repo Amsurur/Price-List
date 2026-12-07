@@ -4,6 +4,8 @@ import type {
   AnalyticsSummary,
   InventoryItem,
   MoneySummary,
+  ReceiveItemInput,
+  ReceiveResult,
   Sale,
   SaleInput,
   StockBatchInput,
@@ -335,5 +337,14 @@ export function setCash(cashUsdCents: number): Promise<MoneySummary> {
   return request<MoneySummary>(`/inventory/cash`, {
     method: "PATCH",
     body: JSON.stringify({ cashUsdCents }),
+  });
+}
+
+// Upload of a purchase sheet: each line creates an own product with a batch,
+// or adds a batch to the existing own product with that name.
+export function receiveStock(items: ReceiveItemInput[]): Promise<ReceiveResult[]> {
+  return request<ReceiveResult[]>(`/inventory/receive`, {
+    method: "POST",
+    body: JSON.stringify({ items }),
   });
 }

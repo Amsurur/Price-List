@@ -24,7 +24,12 @@ import { Reservation } from '../entities/reservation.entity';
 import { Sale } from '../entities/sale.entity';
 import { StockBatch } from '../entities/stock-batch.entity';
 import { SettingsService } from '../settings/settings.service';
-import { CreateBatchDto, SellDto, UpdateBatchDto } from './dto/inventory.dto';
+import {
+  CreateBatchDto,
+  ReceiveItemDto,
+  SellDto,
+  UpdateBatchDto,
+} from './dto/inventory.dto';
 
 export interface BatchView {
   id: string;
@@ -68,6 +73,14 @@ export interface InventoryItem {
 
 export interface SaleView extends Sale {
   profitUsdCents: number;
+}
+
+// One line's outcome from a purchase-sheet upload.
+export interface ReceiveResult {
+  index: number;
+  status: 'created' | 'added' | 'error';
+  productId?: string;
+  error?: string;
 }
 
 export interface ReservationSale {
@@ -292,6 +305,82 @@ export class InventoryService {
       return batch.productId;
     });
     return this.item(productId);
+  }
+
+  // A purchase sheet: each line is saved on its own (one bad line doesn't
+  // block the rest) and reports what happened. Matching is by name, any case.
+  async receive(items: ReceiveItemDto[]): Promise<ReceiveResult[]> {
+    const results: ReceiveResult[] = [];
+    for (const [index, item] of items.entries()) {
+      try {
+        results.push({ index, ...(await this.receiveOne(item)) });
+      } catch (err) {
+        results.push({
+          index,
+          status: 'error',
+          error:
+            err instanceof BadRequestException
+              ? err.message
+              : 'Не удалось сохранить строку',
+        });
+      }
+    }
+    return results;
+  }
+
+  private async receiveOne(
+    item: ReceiveItemDto,
+  ): Promise<Omit<ReceiveResult, 'index'>> {
+    const name = item.name.trim();
+    if (!name) throw new BadRequestException('Укажите название.');
+    return this.dataSource.transaction(async (manager) => {
+      const existing = await manager
+        .createQueryBuilder(Product, 'p')
+        .where('LOWER(p.name) = LOWER(:name)', { name })
+        .getOne();
+      if (existing && existing.kind !== 'own') {
+        throw new BadRequestException(
+          'Есть товар «с рынка» с таким названием. Отметьте его «Свой товар» в карточке и загрузите строку снова.',
+        );
+      }
+      let product = existing;
+      if (!product) {
+        const max = await manager
+          .createQueryBuilder(Product, 'p')
+          .select('MAX(p.sort_order)', 'max')
+          .getRawOne<{ max: string | null }>();
+        product = await manager.save(
+          manager.create(Product, {
+            name,
+            category: item.category?.trim() || null,
+            brand: item.brand?.trim() || null,
+            description: item.description?.trim() || null,
+            images: item.images ?? [],
+            active: item.active ?? false,
+            kind: 'own',
+            priceUsdCents: item.priceUsdCents,
+            salePercent: 0,
+            stock: 0,
+            sortOrder: (max?.max == null ? -1 : Number(max.max)) + 1,
+          }),
+        );
+      }
+      await manager.save(
+        manager.create(StockBatch, {
+          productId: product.id,
+          receivedAt: item.receivedAt,
+          qtyIn: item.qty,
+          qtyLeft: item.qty,
+          costUsdCents: item.costUsdCents,
+          markupSteps: normalizeSteps(product.markupSteps),
+        }),
+      );
+      await this.syncStock(manager, product.id);
+      return {
+        status: existing ? ('added' as const) : ('created' as const),
+        productId: product.id,
+      };
+    });
   }
 
   // ---- sales ----

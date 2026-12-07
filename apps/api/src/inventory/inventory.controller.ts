@@ -14,6 +14,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CreateBatchDto,
+  ReceiveDto,
   SalesQueryDto,
   SellDto,
   UpdateBatchDto,
@@ -51,6 +52,12 @@ export class InventoryController {
   @HttpCode(204)
   removeSale(@Param('id', ParseUUIDPipe) id: string) {
     return this.inventory.removeSale(id);
+  }
+
+  // Upload of a purchase sheet (Загрузка из Excel).
+  @Post('receive')
+  receive(@Body() dto: ReceiveDto) {
+    return this.inventory.receive(dto.items);
   }
 
   @Get('products/:id')
