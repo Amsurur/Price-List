@@ -7,7 +7,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 import { StudentCode } from '../entities/student-code.entity';
-import { memberPrice } from '../common/pricing';
+import { variantPrice } from '../common/pricing';
+import {
+  InventoryService,
+  ReservationSale,
+} from '../inventory/inventory.service';
 import { ProductsService } from '../products/products.service';
 import { StudentCodesService } from '../student-codes/student-codes.service';
 import { TelegramService } from '../telegram/telegram.service';
@@ -19,8 +23,12 @@ import { CreateReservationDto } from './dto/create-reservation.dto';
 import { UpdateReservationStatusDto } from './dto/update-reservation-status.dto';
 
 // The human-readable code string, joined in for display — never the FK alone.
+// For a picked-up reservation of an "own" product, also whether its sale was
+// recorded yet and what to pre-fill (see InventoryService.reservationSales).
 export interface ReservationView extends Reservation {
   code: string;
+  saleRecorded: boolean;
+  saleDraft: ReservationSale['saleDraft'];
 }
 
 export interface FindReservationsQuery {
@@ -34,7 +42,10 @@ export interface FindReservationsQuery {
 // rather than silently re-decrementing stock.
 const ALLOWED_TRANSITIONS: Record<ReservationStatus, ReservationStatus[]> = {
   new: ['contacted', 'cancelled'],
-  contacted: ['completed', 'cancelled'],
+  // "ready" (packed and waiting at the counter) is optional: a reservation
+  // can go straight from contacted to completed.
+  contacted: ['ready', 'completed', 'cancelled'],
+  ready: ['completed', 'cancelled'],
   completed: [],
   cancelled: [],
 };
@@ -47,6 +58,7 @@ export class ReservationsService {
     private readonly studentCodes: StudentCodesService,
     private readonly products: ProductsService,
     private readonly telegram: TelegramService,
+    private readonly inventory: InventoryService,
   ) {}
 
   private codeLabel(
@@ -58,10 +70,8 @@ export class ReservationsService {
   }
 
   private async toView(reservation: Reservation): Promise<ReservationView> {
-    const codes = await this.studentCodes.findCodeStrings(
-      reservation.codeId ? [reservation.codeId] : [],
-    );
-    return { ...reservation, code: this.codeLabel(reservation.codeId, codes) };
+    const [view] = await this.toViews([reservation]);
+    return view;
   }
 
   private async toViews(
@@ -74,11 +84,28 @@ export class ReservationsService {
           .filter((id): id is string => id != null),
       ),
     ];
-    const codes = await this.studentCodes.findCodeStrings(ids);
+    const [codes, sales] = await Promise.all([
+      this.studentCodes.findCodeStrings(ids),
+      this.inventory.reservationSales(reservations),
+    ]);
     return reservations.map((r) => ({
       ...r,
       code: this.codeLabel(r.codeId, codes),
+      saleRecorded: sales.get(r.id)?.saleRecorded ?? false,
+      saleDraft: sales.get(r.id)?.saleDraft ?? null,
     }));
+  }
+
+  private pickOption(
+    offered: string[],
+    picked: string | undefined,
+    error: string,
+  ): string | null {
+    if (offered.length === 0) return null;
+    const value = picked?.trim();
+    if (!value) return offered[0];
+    if (!offered.includes(value)) throw new BadRequestException(error);
+    return value;
   }
 
   async findAll(query: FindReservationsQuery = {}): Promise<ReservationView[]> {
@@ -93,7 +120,7 @@ export class ReservationsService {
     if (query.search) {
       const term = `%${query.search.toLowerCase()}%`;
       qb.andWhere(
-        '(LOWER(r.student_name) LIKE :term OR LOWER(r.student_contact) LIKE :term)',
+        '(LOWER(r.student_name) LIKE :term OR LOWER(r.student_contact) LIKE :term OR LOWER(r.product_name) LIKE :term)',
         { term },
       );
     }
@@ -101,8 +128,8 @@ export class ReservationsService {
     return this.toViews(await qb.getMany());
   }
 
-  // The storefront's create step. A code is optional — when present, its
-  // extraDiscount stacks on top of the product's own memberDiscount (same
+  // The storefront's create step. A code is optional — when present, the
+  // student discount replaces the product's sale if it is bigger (same
   // maths as ProductsService.toView). Either way requires an in-stock
   // product; snapshots the product name + price so later edits never
   // rewrite this reservation's history.
@@ -121,16 +148,47 @@ export class ReservationsService {
       throw new BadRequestException('Этого товара нет в наличии.');
     }
 
+    // Options: must be one the product actually offers. A product with
+    // options but no pick (e.g. an older storefront tab) gets the default —
+    // the first of each, which is also what the storefront preselects.
+    const color = this.pickOption(
+      product.colors.map((c) => c.name),
+      dto.color,
+      'Такого цвета нет у этого товара.',
+    );
+    const config = this.pickOption(
+      product.configs.map((c) => c.label),
+      dto.config,
+      'Такой конфигурации нет у этого товара.',
+    );
+    const variant = [color, config].filter(Boolean).join(' · ') || null;
+
+    const colorStock = product.colors.find((c) => c.name === color)?.stock;
+    if (colorStock !== undefined && colorStock !== null && colorStock <= 0) {
+      throw new BadRequestException('Этот цвет закончился. Выберите другой.');
+    }
+
+    // Priced in somoni at today's rate; the rate is kept with the snapshot.
+    const rateX100 = await this.products.rateX100();
+    const priced = variantPrice(
+      product,
+      color,
+      config,
+      code ? await this.products.studentPricing() : null,
+      rateX100,
+    );
+
     const entity = this.reservations.create({
       codeId: code?.id ?? null,
       studentName: dto.studentName?.trim() || code?.studentName || null,
       studentContact: dto.studentContact.trim(),
       productId: product.id,
       productName: product.name,
-      unitPrice: memberPrice(
-        product,
-        code ? { extraDiscount: code.extraDiscount } : null,
-      ),
+      variant,
+      color,
+      config,
+      unitPrice: priced.memberPrice,
+      usdRateX100: rateX100,
       quantity: dto.quantity ?? 1,
       status: 'new',
       note: dto.note?.trim() || null,
@@ -145,19 +203,22 @@ export class ReservationsService {
     const view = await this.toView(saved);
     await this.telegram.notify(
       newReservationMessage({
-        productName: view.productName,
+        productName: view.variant
+          ? `${view.productName} (${view.variant})`
+          : view.productName,
         quantity: view.quantity,
         unitPrice: view.unitPrice,
         studentName: view.studentName,
         code: view.code,
         studentContact: view.studentContact,
         note: view.note,
+        usdRateX100: view.usdRateX100,
       }),
     );
     return view;
   }
 
-  // The admin status pipeline: new → contacted → completed, cancelled from
+  // The admin status pipeline: new → contacted → (ready) → completed, cancelled from
   // any non-completed state. Never touches the snapshot fields.
   async updateStatus(
     id: string,
@@ -181,6 +242,7 @@ export class ReservationsService {
       await this.products.decrementStock(
         reservation.productId,
         reservation.quantity,
+        reservation.color,
       );
     }
 

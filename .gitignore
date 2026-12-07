@@ -28,3 +28,6 @@ dist/
 
 # harness-internal (Claude Code), not project state
 .claude/scheduled_tasks.lock
+
+# stock import files (purchase prices — keep out of git)
+stock-import*.json

@@ -1,0 +1,13 @@
+# Never send these into a Docker build: local builds, caches, secrets.
+**/node_modules
+**/.next
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.claude
+documents
+deploy
+scripts
+*.log

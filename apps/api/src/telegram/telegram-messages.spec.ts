@@ -15,7 +15,7 @@ describe('newReservationMessage', () => {
       note: null,
     });
 
-    expect(message).toContain('Сумма: 600');
+    expect(message).toContain('Сумма: 600c');
   });
 
   it('escapes HTML-special characters in free-text fields', () => {
@@ -59,7 +59,7 @@ describe('reservationStatusMessage', () => {
       to: 'contacted',
     });
 
-    expect(message).toContain('new → contacted');
+    expect(message).toContain('Новая → Связались');
     expect(message).toContain('ID: r1');
   });
 });
